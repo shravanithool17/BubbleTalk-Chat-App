@@ -66,6 +66,13 @@ const CallPanel = () => {
     if (phase === "idle" || minimized) setExpanded(false);
   }, [phase, minimized]);
 
+  useEffect(() => {
+    // Closing the page is a hang-up; a dropped connection is not.
+    const hangUp = () => { if (useCallStore.getState().callId) useCallStore.getState().endCall(); };
+    window.addEventListener("pagehide", hangUp);
+    return () => window.removeEventListener("pagehide", hangUp);
+  }, []);
+
   if (phase === "idle") {
     if (!lastCallSummary) return null;
     return (
@@ -77,7 +84,7 @@ const CallPanel = () => {
             {lastCallSummary.status === "completed" && (
               <p className="mt-1 text-sm font-mono">{formatDuration(lastCallSummary.durationSeconds)}</p>
             )}
-            {!lastCallSummary.historySaved && (
+            {lastCallSummary.historySaved === false && (
               <p role="alert" className="mt-2 text-xs text-error">
                 Call details could not be saved to history.
               </p>
@@ -92,8 +99,11 @@ const CallPanel = () => {
     );
   }
 
-  if (minimized) {
-    return (
+  const isRingingIncoming = phase === "ringing" && isIncoming;
+
+  return (
+    <>
+    {minimized && (
       <button
         type="button"
         onClick={() => setMinimized(false)}
@@ -102,14 +112,10 @@ const CallPanel = () => {
         <Maximize2 size={18} />
         {phase === "ringing" ? "Incoming call" : "Call in progress"}
       </button>
-    );
-  }
-
-  const isRingingIncoming = phase === "ringing" && isIncoming;
-
-  return (
+    )}
+    {/* Hidden rather than unmounted while minimized, so the other person stays audible. */}
     <div
-      className={`fixed z-50 flex max-h-[calc(100dvh-2rem)] flex-col overflow-hidden rounded-2xl border border-base-300 bg-base-100 shadow-2xl ${
+      className={`fixed z-50 ${minimized ? "hidden" : "flex"} max-h-[calc(100dvh-2rem)] flex-col overflow-hidden rounded-2xl border border-base-300 bg-base-100 shadow-2xl ${
         expanded
           ? "inset-0 m-auto h-[min(94dvh,760px)] w-[min(94vw,1040px)] [@media(max-height:480px)]:max-h-[96dvh]"
           : "bottom-4 right-4 w-[min(92vw,560px)]"
@@ -187,6 +193,7 @@ const CallPanel = () => {
         )}
       </div>
     </div>
+    </>
   );
 }
 

@@ -8,17 +8,41 @@ let subscribedSocket = null;
 let setupTimeout = null;
 let ringTimeout = null;
 
+// Renegotiates a connected call's network path, for example after switching networks.
+// Only the caller offers, so both sides cannot restart at the same time.
+async function restartIce(socket, get) {
+  const { callId, phase, isIncoming } = get();
+  if (phase !== "connected" || isIncoming || !socket.connected || !webrtc?.hasLostConnection()) return;
+  try {
+    const sdp = await webrtc.createOffer({ iceRestart: true });
+    if (get().callId === callId) socket.emit("call:offer", { callId, sdp });
+  } catch (error) {
+    console.error("Unable to restart the call connection:", error);
+  }
+}
+
+function showConnectionFailure(hasRelay) {
+  toast.error(hasRelay
+    ? "Couldn't connect the call. Check both internet connections and try again."
+    : "Couldn't connect the call: the relay server is unavailable, so calls between different networks may not work. Please try again later.",
+  { duration: 8000 });
+}
+
 function createPeerConnection(socket, set, get) {
   return new WebRtcConnection(
     (remoteStream) => set({ remoteStream }),
     (state) => {
       if (state === "connected" || state === "completed") {
         const callId = get().callId;
-        set({ phase: "connected", connectedAt: new Date().toISOString() });
+        set({ phase: "connected", connectedAt: get().connectedAt || new Date().toISOString(), error: null });
         if (callId) socket.emit("call:connected", { callId });
       }
       if (state === "failed" || state === "disconnected") {
         set({ error: "Network connection interrupted" });
+      }
+      if (state === "failed") {
+        if (get().phase === "connected") void restartIce(socket, get);
+        else get().endCall("connection_failed");
       }
     },
   );
@@ -50,6 +74,12 @@ const clearTimers = () => {
   clearTimeout(setupTimeout);
   clearTimeout(ringTimeout);
 };
+
+// A deadline may only end the call it was set for, and only while that call is still in the phase it limits.
+const endCallAfter = (get, { callId, phase, reason, delay }) => setTimeout(() => {
+  const current = get();
+  if (current.callId === callId && current.phase === phase) current.endCall(reason);
+}, delay);
 
 export const useCallStore = create((set, get) => ({
   phase: "idle",
@@ -89,18 +119,23 @@ export const useCallStore = create((set, get) => ({
     const accepted = async (payload) => {
       if (get().callId !== payload.callId) return;
       set({ phase: "connecting", peerUser: payload.answerer, error: null });
+      setupTimeout = endCallAfter(get, {
+        callId: payload.callId, phase: "connecting", reason: "setup_timeout", delay: 45_000,
+      });
       try {
         if (!webrtc) webrtc = createPeerConnection(socket, set, get);
         await webrtc.startLocalStream();
         set({ localStream: webrtc.localStream });
         await webrtc.createPeer();
+        // The call can end while media or ICE servers are loading.
+        if (get().callId !== payload.callId) return;
         webrtc.setIceCandidateHandler((candidate) => {
           socket.emit("call:ice-candidate", { callId: payload.callId, candidate });
         });
         const sdp = await webrtc.createOffer();
         socket.emit("call:offer", { callId: payload.callId, sdp });
-        setupTimeout = setTimeout(() => get().endCall("setup_timeout"), 45_000);
       } catch (error) {
+        if (get().callId !== payload.callId) return;
         get().endCall("permission_error");
         set({ error: error?.name === "NotAllowedError" ? "Camera or microphone permission was denied" : "Could not start camera or microphone" });
       }
@@ -113,10 +148,11 @@ export const useCallStore = create((set, get) => ({
           socket.emit("call:ice-candidate", { callId, candidate });
         });
         const answer = await webrtc.acceptOffer(sdp);
+        if (get().callId !== callId) return;
         socket.emit("call:answer", { callId, sdp: answer });
-        set({ phase: "connecting" });
+        if (get().phase !== "connected") set({ phase: "connecting" });
       } catch {
-        get().endCall("setup_error");
+        if (get().callId === callId && get().phase !== "connected") get().endCall("setup_error");
       }
     };
     const answer = async ({ callId, sdp }) => {
@@ -134,6 +170,7 @@ export const useCallStore = create((set, get) => ({
     const ended = ({ callId, reason, status, durationSeconds, endedAt, historySaved }) => {
       if (callId !== get().callId) return;
       const current = get();
+      if (reason === "connection_failed") showConnectionFailure(webrtc?.hasRelay);
       get().cleanup(reason);
       if (reason !== "accepted_elsewhere") {
         set({
@@ -147,6 +184,23 @@ export const useCallStore = create((set, get) => ({
       }
     };
 
+    // After a reconnect the server only knows the old socket, and may have ended the call meanwhile.
+    const reconnected = () => {
+      const { callId } = get();
+      if (!callId) return;
+      socket.emit("call:resume", { callId }, (response) => {
+        if (response?.callId || get().callId !== callId) return;
+        const current = get();
+        get().cleanup("ended");
+        set({ lastCallSummary: createCallSummary(current, "ended") });
+      });
+    };
+    const resumed = ({ callId }) => {
+      if (get().callId === callId) void restartIce(socket, get);
+    };
+
+    socket.on("connect", reconnected);
+    socket.on("call:resumed", resumed);
     socket.on("call:incoming", incoming);
     socket.on("call:accepted", accepted);
     socket.on("call:offer", offer);
@@ -155,13 +209,15 @@ export const useCallStore = create((set, get) => ({
     socket.on("call:connected", connected);
     socket.on("call:ended", ended);
 
-    subscribedSocket._callHandlers = { incoming, accepted, offer, answer, candidate, connected, ended };
+    subscribedSocket._callHandlers = { incoming, accepted, offer, answer, candidate, connected, ended, reconnected, resumed };
   },
 
   unsubscribe: () => {
     const socket = subscribedSocket;
     if (!socket) return;
     const handlers = socket._callHandlers || {};
+    socket.off("connect", handlers.reconnected);
+    socket.off("call:resumed", handlers.resumed);
     socket.off("call:incoming", handlers.incoming);
     socket.off("call:accepted", handlers.accepted);
     socket.off("call:offer", handlers.offer);
@@ -186,15 +242,23 @@ export const useCallStore = create((set, get) => ({
       lastCallSummary: null,
     });
 
+    if (!webrtc) webrtc = createPeerConnection(socket, set, get);
+    const connection = webrtc;
     try {
-      if (!webrtc) webrtc = createPeerConnection(socket, set, get);
-      await webrtc.startLocalStream();
-      set({ localStream: webrtc.localStream });
+      await connection.startLocalStream();
+      set({ localStream: connection.localStream });
 
       socket.emit("call:initiate", { recipientId: recipient._id, requestId: crypto.randomUUID() }, (response) => {
+        if (webrtc !== connection) {
+          // Hung up before the server replied.
+          if (response?.callId && !response.error) socket.emit("call:cancel", { callId: response.callId });
+          return;
+        }
         if (response?.callId) {
           set({ phase: "ringing", callId: response.callId });
-          ringTimeout = setTimeout(() => get().endCall("no_answer"), 30_000);
+          ringTimeout = endCallAfter(get, {
+            callId: response.callId, phase: "ringing", reason: "no_answer", delay: 30_000,
+          });
         } else {
           get().cleanup(response?.error === "BUSY" ? "busy" : "failed");
           if (response?.error === "OFFLINE") {
@@ -217,6 +281,7 @@ export const useCallStore = create((set, get) => ({
         }
       });
     } catch (error) {
+      if (webrtc !== connection) return;
       get().cleanup("permission_error");
       const message = error?.name === "NotAllowedError"
         ? "Camera or microphone permission was denied"
@@ -232,20 +297,24 @@ export const useCallStore = create((set, get) => ({
     if (!socket?.connected || !callId) return;
 
     set({ phase: "requesting_media", error: null });
+    if (!webrtc) webrtc = createPeerConnection(socket, set, get);
+    const connection = webrtc;
     try {
-      if (!webrtc) webrtc = createPeerConnection(socket, set, get);
-      await webrtc.startLocalStream();
-      set({ localStream: webrtc.localStream });
+      await connection.startLocalStream();
+      set({ localStream: connection.localStream });
       socket.emit("call:accept", { callId }, (response) => {
-        if (response?.callId) set({ phase: "connecting" });
-        else {
-          get().cleanup("failed");
+        const isCurrentCall = get().callId === callId;
+        if (response?.callId) {
+          if (isCurrentCall) set({ phase: "connecting" });
+        } else {
+          if (isCurrentCall) get().cleanup("failed");
           toast.error(response?.error === "CALL_HISTORY_UNAVAILABLE"
             ? "Call history is unavailable. Please try again later."
             : "Unable to accept this call");
         }
       });
     } catch {
+      if (webrtc !== connection) return;
       socket.emit("call:reject", { callId });
       get().cleanup("permission_error");
       set({ error: "Camera or microphone permission was denied" });
@@ -272,8 +341,10 @@ export const useCallStore = create((set, get) => ({
     const current = get();
     const { callId } = current;
     const summary = createCallSummary(current, reason);
+    const connectionFailed = reason === "connection_failed" || reason === "setup_timeout";
+    if (connectionFailed) showConnectionFailure(webrtc?.hasRelay);
     if (socket && callId) {
-      socket.emit("call:end", { callId }, (result) => {
+      socket.emit("call:end", connectionFailed ? { callId, reason: "connection_failed" } : { callId }, (result) => {
         if (result?.status) set({ lastCallSummary: { ...summary, ...result } });
       });
     }

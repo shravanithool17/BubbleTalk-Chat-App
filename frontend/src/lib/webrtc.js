@@ -5,6 +5,8 @@ export class WebRtcConnection {
     this.peer = null;
     this.localStream = null;
     this.pendingCandidates = [];
+    this.closed = false;
+    this.hasRelay = false;
     this.onRemoteTrack = onRemoteTrack;
     this.onConnectionState = onConnectionState;
   }
@@ -12,7 +14,9 @@ export class WebRtcConnection {
   async getIceServers() {
     try {
       const { data } = await axiosInstance.get("/calls/ice");
-      return data.iceServers || [];
+      const iceServers = data.iceServers || [];
+      this.hasRelay = iceServers.some(({ urls }) => [urls].flat().some((url) => /^turns?:/.test(url)));
+      return iceServers;
     } catch {
       return [{ urls: ["stun:stun.l.google.com:19302"] }];
     }
@@ -20,20 +24,31 @@ export class WebRtcConnection {
 
   async startLocalStream() {
     if (this.localStream) return this.localStream;
-    this.localStream = await navigator.mediaDevices.getUserMedia({
+    const stream = await navigator.mediaDevices.getUserMedia({
       audio: true,
       video: { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } },
     });
+    if (this.closed) {
+      // The call ended while the permission prompt was open: do not leave the camera on.
+      stream.getTracks().forEach((track) => track.stop());
+      throw new Error("Call already ended");
+    }
+    this.localStream = stream;
     return this.localStream;
   }
 
   async createPeer() {
     if (this.peer) return this.peer;
     const iceServers = await this.getIceServers();
+    if (this.closed) throw new Error("Call already ended");
     this.peer = new RTCPeerConnection({ iceServers });
 
     this.peer.oniceconnectionstatechange = () => {
-      this.onConnectionState?.(this.peer.iceConnectionState);
+      if (this.peer.iceConnectionState !== "failed") this.onConnectionState?.(this.peer.iceConnectionState);
+    };
+    // Chrome can leave iceConnectionState at "disconnected" for good; only connectionState reports the failure.
+    this.peer.onconnectionstatechange = () => {
+      if (this.peer.connectionState === "failed") this.onConnectionState?.("failed");
     };
     this.peer.ontrack = (event) => {
       const stream = event.streams[0] || new MediaStream([event.track]);
@@ -53,9 +68,9 @@ export class WebRtcConnection {
     this.onIceCandidate = handler;
   }
 
-  async createOffer() {
+  async createOffer(options) {
     const peer = await this.createPeer();
-    const offer = await peer.createOffer();
+    const offer = await peer.createOffer(options);
     await peer.setLocalDescription(offer);
     return peer.localDescription.sdp;
   }
@@ -90,6 +105,10 @@ export class WebRtcConnection {
     for (const candidate of candidates) await this.peer.addIceCandidate(candidate);
   }
 
+  hasLostConnection() {
+    return ["disconnected", "failed"].includes(this.peer?.connectionState);
+  }
+
   setMuted(muted) {
     this.localStream?.getAudioTracks().forEach((track) => { track.enabled = !muted; });
   }
@@ -99,6 +118,7 @@ export class WebRtcConnection {
   }
 
   close() {
+    this.closed = true;
     this.localStream?.getTracks().forEach((track) => track.stop());
     this.localStream = null;
     this.pendingCandidates = [];
@@ -106,6 +126,7 @@ export class WebRtcConnection {
       this.peer.ontrack = null;
       this.peer.onicecandidate = null;
       this.peer.oniceconnectionstatechange = null;
+      this.peer.onconnectionstatechange = null;
       this.peer.close();
     }
     this.peer = null;

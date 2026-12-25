@@ -17,7 +17,8 @@ function createSocket(id, userId) {
   };
 }
 
-test("disconnecting an unaccepted tab does not end the accepted device's call", async () => {
+test("disconnecting an unaccepted tab does not end the accepted device's call", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
   const delivered = [];
   const persistedCalls = new Map();
   const CallRecord = {
@@ -72,6 +73,8 @@ test("disconnecting an unaccepted tab does not end the accepted device's call", 
     socketId === "caller-device" && event === "call:ended" && payload.callId === callId), false);
 
   await acceptedTab.trigger("disconnect");
+  t.mock.timers.tick(30_000);
+  await settle();
   assert.ok(delivered.some(({ socketId, event, payload }) =>
     socketId === "caller-device" && event === "call:ended" &&
     payload.callId === callId && payload.reason === "disconnected"));
@@ -117,4 +120,153 @@ test("offline calls are persisted as missed without starting a call", async () =
     (result) => { retryResponse = result; },
   );
   assert.equal(retryResponse.error, "OFFLINE");
+});
+
+function createCallHarness(names) {
+  const delivered = [];
+  const records = new Map();
+  let historyGate;
+  let finishHistory;
+  const slowHistory = () => { historyGate = new Promise((resolve) => { finishHistory = resolve; }); };
+  const CallRecord = {
+    async create(record) {
+      records.set(record.callId, { ...record });
+      return records.get(record.callId);
+    },
+    async findOneAndUpdate({ callId }, { $set }) {
+      await historyGate;
+      return records.has(callId) ? Object.assign(records.get(callId), $set) : null;
+    },
+  };
+  const io = {
+    to: (socketId) => ({ emit: (event, payload) => delivered.push({ socketId, event, payload }) }),
+  };
+  const sockets = Object.fromEntries(names.map((name) => [name, createSocket(`${name}-device`, name)]));
+  for (const socket of Object.values(sockets)) {
+    registerCallSignaling(io, socket, (userId) => [`${userId}-device`], CallRecord);
+  }
+  const dial = async (from, to) => {
+    let callId;
+    await sockets[from].trigger("call:initiate", { recipientId: to, requestId: "timer-test" }, (result) => {
+      callId = result.callId;
+    });
+    return callId;
+  };
+  const endings = (callId) => delivered.filter(({ event, payload }) =>
+    event === "call:ended" && payload.callId === callId);
+  return { delivered, records, sockets, dial, endings, slowHistory, finishHistory: () => finishHistory() };
+}
+
+const settle = () => new Promise((resolve) => setImmediate(resolve));
+
+test("the server ring timer ends an unanswered call as missed", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
+  const { records, dial, endings } = createCallHarness(["ring-a", "ring-b"]);
+  const callId = await dial("ring-a", "ring-b");
+  t.mock.timers.tick(30_000);
+  await settle();
+  assert.deepEqual(endings(callId).map(({ payload }) => payload.reason), ["no_answer", "no_answer"]);
+  assert.equal(records.get(callId).status, "missed");
+});
+
+test("the server ring timer cannot end a connected call or a later call", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: 1_000 });
+  const { records, sockets, dial, endings } = createCallHarness(["live-a", "live-b"]);
+  const connect = async (callId) => {
+    await sockets["live-b"].trigger("call:accept", { callId });
+    await sockets["live-b"].trigger("call:connected", { callId });
+  };
+
+  const first = await dial("live-a", "live-b");
+  t.mock.timers.tick(7_000);
+  await connect(first);
+  t.mock.timers.tick(120_000);
+  await settle();
+  assert.equal(endings(first).length, 0);
+  await sockets["live-a"].trigger("call:end", { callId: first });
+  assert.equal(records.get(first).status, "completed");
+  assert.equal(records.get(first).durationSeconds, 120);
+
+  const second = await dial("live-a", "live-b");
+  await connect(second);
+  // A late hang-up for the first call must not affect the second.
+  await sockets["live-a"].trigger("call:end", { callId: first });
+  t.mock.timers.tick(120_000);
+  await settle();
+  assert.equal(endings(second).length, 0);
+});
+
+test("offers, answers and ICE candidates reach only the other participant", async () => {
+  const { delivered, sockets, dial } = createCallHarness(["ice-a", "ice-b", "ice-c"]);
+  const callId = await dial("ice-a", "ice-b");
+  await sockets["ice-b"].trigger("call:accept", { callId });
+  delivered.length = 0;
+
+  sockets["ice-a"].trigger("call:offer", { callId, sdp: "offer" });
+  sockets["ice-a"].trigger("call:ice-candidate", { callId, candidate: "from-a" });
+  sockets["ice-b"].trigger("call:answer", { callId, sdp: "answer" });
+  sockets["ice-b"].trigger("call:ice-candidate", { callId, candidate: "from-b" });
+  sockets["ice-c"].trigger("call:ice-candidate", { callId, candidate: "intruder" });
+  await sockets["ice-a"].trigger("call:end", { callId });
+
+  assert.deepEqual(
+    delivered.filter(({ event }) => !["call:ended", "call:history-updated"].includes(event))
+      .map(({ socketId, event }) => [socketId, event]),
+    [
+      ["ice-b-device", "call:offer"],
+      ["ice-b-device", "call:ice-candidate"],
+      ["ice-a-device", "call:answer"],
+      ["ice-a-device", "call:ice-candidate"],
+    ],
+  );
+});
+
+test("a connected call survives a dropped socket that resumes, and still ends if it never does", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: 1_000 });
+  const { delivered, sockets, dial, endings } = createCallHarness(["drop-a", "drop-b", "drop-c"]);
+  const callId = await dial("drop-a", "drop-b");
+  await sockets["drop-b"].trigger("call:accept", { callId });
+  await sockets["drop-b"].trigger("call:connected", { callId });
+
+  await sockets["drop-b"].trigger("disconnect");
+  t.mock.timers.tick(10_000);
+  let response;
+  await sockets["drop-c"].trigger("call:resume", { callId }, (result) => { response = result; });
+  assert.equal(response.error, "INVALID_CALL", "only participants can resume");
+  await sockets["drop-b"].trigger("call:resume", { callId }, (result) => { response = result; });
+  assert.equal(response.callId, callId);
+  assert.ok(delivered.some(({ socketId, event }) => socketId === "drop-a-device" && event === "call:resumed"));
+  t.mock.timers.tick(120_000);
+  await settle();
+  assert.equal(endings(callId).length, 0);
+
+  delivered.length = 0;
+  sockets["drop-a"].trigger("call:offer", { callId, sdp: "restart" });
+  assert.equal(delivered[0].event, "call:offer", "a connected call can renegotiate its network path");
+
+  await sockets["drop-a"].trigger("disconnect");
+  t.mock.timers.tick(30_000);
+  await settle();
+  assert.equal(endings(callId)[0].payload.reason, "disconnected");
+  await sockets["drop-a"].trigger("call:resume", { callId }, (result) => { response = result; });
+  assert.equal(response.error, "INVALID_CALL");
+});
+
+test("an immediate redial rings only after the previous call's ending is delivered", async () => {
+  const { delivered, sockets, dial, slowHistory, finishHistory } = createCallHarness(["redial-a", "redial-b"]);
+  const first = await dial("redial-a", "redial-b");
+  await sockets["redial-b"].trigger("call:accept", { callId: first });
+  delivered.length = 0;
+  // The first call's history write is still pending when the redial starts.
+  slowHistory();
+  const ending = sockets["redial-a"].trigger("call:end", { callId: first });
+  const second = dial("redial-a", "redial-b");
+  await settle();
+  finishHistory();
+  await Promise.all([ending, second]);
+  assert.deepEqual(
+    delivered.filter(({ socketId, event }) => socketId === "redial-b-device" && event !== "call:history-updated")
+      .map(({ event }) => event),
+    ["call:ended", "call:incoming"],
+  );
 });

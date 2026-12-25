@@ -4,7 +4,9 @@ import Call from "../models/call.model.js";
 const activeCalls = new Map();
 const userActiveCalls = new Map();
 const invitationCount = new Map();
+const pendingEndings = new Map();
 const RING_TIMEOUT_MS = 30_000;
+const RECONNECT_GRACE_MS = 30_000;
 
 function profile(user) {
   return {
@@ -26,10 +28,23 @@ function getCallStatus(call, reason) {
   return "failed";
 }
 
-async function endCall(io, call, reason, getSocketsForUser, CallRecord) {
+function endCall(io, call, reason, getSocketsForUser, CallRecord) {
   if (!call || call.ended) return;
+  const ending = finishCall(io, call, reason, getSocketsForUser, CallRecord);
+  for (const userId of [call.callerId, call.recipientId]) {
+    pendingEndings.set(userId, ending);
+    void ending.finally(() => {
+      if (pendingEndings.get(userId) === ending) pendingEndings.delete(userId);
+    });
+  }
+  return ending;
+}
+
+async function finishCall(io, call, reason, getSocketsForUser, CallRecord) {
   call.ended = true;
   clearTimeout(call.ringTimer);
+  clearTimeout(call.callerDropTimer);
+  clearTimeout(call.answererDropTimer);
 
   activeCalls.delete(call.callId);
   for (const userId of [call.callerId, call.recipientId]) {
@@ -144,6 +159,10 @@ export function registerCallSignaling(
       return ack(callback, { error: "CALL_HISTORY_UNAVAILABLE" });
     }
 
+    // On an immediate redial, "call:ended" must arrive before "call:incoming" or the ring is ignored.
+    await Promise.all([pendingEndings.get(userId), pendingEndings.get(targetId)]);
+    if (call.ended) return ack(callback, { error: "INVALID_CALL" });
+
     const targetSockets = getSocketsForUser(targetId);
     if (targetSockets.length === 0) {
       const result = await endCall(io, call, "offline", getSocketsForUser, CallRecord);
@@ -248,7 +267,21 @@ export function registerCallSignaling(
     ack(callback, { callId, ...result });
   });
 
-  socket.on("call:end", async ({ callId } = {}, callback) => {
+  socket.on("call:resume", ({ callId } = {}, callback) => {
+    const call = activeCalls.get(callId);
+    if (!call || call.ended || ![call.callerId, call.recipientId].includes(userId)) {
+      return ack(callback, { error: "INVALID_CALL" });
+    }
+    if (call.phase === "connected") {
+      const side = call.callerId === userId ? "caller" : "answerer";
+      clearTimeout(call[`${side}DropTimer`]);
+      call[side === "caller" ? "callerSocketId" : "acceptedSocketId"] = socket.id;
+      io.to(call.callerSocketId).emit("call:resumed", { callId });
+    }
+    ack(callback, { callId });
+  });
+
+  socket.on("call:end", async ({ callId, reason } = {}, callback) => {
     const call = activeCalls.get(callId);
     if (!call || call.ended || ![call.callerId, call.recipientId].includes(userId)) {
       return ack(callback, { error: "INVALID_CALL" });
@@ -256,7 +289,8 @@ export function registerCallSignaling(
     const result = await endCall(
       io,
       call,
-      call.phase === "ringing" ? "no_answer" : "ended",
+      call.phase === "ringing" ? "no_answer"
+        : call.phase === "connecting" && reason === "connection_failed" ? reason : "ended",
       getSocketsForUser,
       CallRecord,
     );
@@ -265,7 +299,7 @@ export function registerCallSignaling(
 
   socket.on("call:offer", ({ callId, sdp } = {}) => {
     const call = activeCalls.get(callId);
-    if (!call || call.ended || call.phase !== "connecting" || call.callerId !== userId) return;
+    if (!call || call.ended || !["connecting", "connected"].includes(call.phase) || call.callerId !== userId) return;
     if (!sdp || typeof sdp !== "string") return;
     io.to(call.acceptedSocketId).emit("call:offer", { callId, sdp });
   });
@@ -292,7 +326,15 @@ export function registerCallSignaling(
     for (const callId of Array.from(activeCalls.keys())) {
       const call = activeCalls.get(callId);
       if (!call || call.ended) continue;
-      if (call.callerSocketId === socket.id || call.acceptedSocketId === socket.id) {
+      const side = call.callerSocketId === socket.id ? "caller"
+        : call.acceptedSocketId === socket.id ? "answerer" : null;
+      if (!side) continue;
+      if (call.phase === "connected") {
+        // Media flows peer to peer, so let a briefly dropped socket come back.
+        call[`${side}DropTimer`] = setTimeout(() => {
+          void endCall(io, call, "disconnected", getSocketsForUser, CallRecord);
+        }, RECONNECT_GRACE_MS);
+      } else {
         await endCall(io, call, "disconnected", getSocketsForUser, CallRecord);
       }
     }

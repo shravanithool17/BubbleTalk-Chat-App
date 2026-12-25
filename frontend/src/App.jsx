@@ -5,6 +5,7 @@ import SignUpPage from "./pages/SignUpPage";
 import LoginPage from "./pages/LoginPage";
 import SettingsPage from "./pages/SettingsPage";
 import ProfilePage from "./pages/ProfilePage";
+import CallsPage from "./pages/CallsPage";
 
 import { Navigate } from "react-router-dom";
 
@@ -13,18 +14,20 @@ import { useAuthStore } from "./store/useAuthStore";
 import { useThemeStore } from "./store/useThemeStore";
 import { useEffect } from "react";
 
-import { axiosInstance } from "./lib/axios";
-import { Loader } from "lucide-react";
 import { Toaster } from "react-hot-toast";
-
-import axios from "axios";
+import CallPanel from "./components/calls/CallPanel";
+import { useCallStore } from "./store/useCallStore";
 
 const App = () => {
   const { authUser, checkAuth, isCheckingAuth } = useAuthStore();
   const { theme } = useThemeStore();
+  const subscribeToCalls = useCallStore((state) => state.subscribe);
   useEffect(() => {
     checkAuth();
   }, [checkAuth]);
+  useEffect(() => {
+    if (authUser) subscribeToCalls();
+  }, [authUser, subscribeToCalls]);
 
   if (isCheckingAuth && !authUser) {
     return (
@@ -59,9 +62,14 @@ const App = () => {
           path="/profile"
           element={authUser ? <ProfilePage /> : <Navigate to="/login" />}
         />
+        <Route
+          path="/calls"
+          element={authUser ? <CallsPage /> : <Navigate to="/login" />}
+        />
       </Routes>
 
       <Toaster />
+      {authUser && <CallPanel />}
     </div>
   );
 };

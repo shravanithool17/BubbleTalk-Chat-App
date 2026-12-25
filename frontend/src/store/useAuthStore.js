@@ -4,12 +4,7 @@ import { axiosInstance } from "../lib/axios";
 import toast from "react-hot-toast";
 import { io } from "socket.io-client";
 import { useChatStore } from "./useChatStore";
-
-const BASE_URL =
-  import.meta.env.VITE_BACKEND_URL ||
-  (import.meta.env.MODE === "development"
-    ? "http://localhost:5001"
-    : "https://bubbletalk-chat-app.onrender.com");
+import { BACKEND_URL } from "../lib/axios";
 
 export const useAuthStore = create((set, get) => ({
   authUser: null,
@@ -90,16 +85,32 @@ export const useAuthStore = create((set, get) => ({
   connectSocket: () => {
     const { authUser } = get();
     if (!authUser) return;
-    if (get().socket?.connected) return;
+    const existing = get().socket;
+    if (existing) {
+      if (existing.data?.userId === String(authUser._id)) return;
+      existing.disconnect();
+      set({ socket: null, onlineUsers: [] });
+    }
 
-    const socket = io(BASE_URL, {
-      query: { userId: authUser._id },
+    const token = localStorage.getItem("chat-token");
+    const socket = io(BACKEND_URL, {
+      auth: token ? { token } : {},
       transports: ["websocket", "polling"],
       reconnection: true,
+      withCredentials: true,
     });
 
+    socket.data = { userId: String(authUser._id) };
+    socket.off("getOnlineUsers");
     socket.on("getOnlineUsers", (userIds) => {
       set({ onlineUsers: userIds });
+    });
+    socket.off("socketIdentity");
+    socket.on("socketIdentity", ({ userId }) => {
+      if (String(userId) !== String(authUser._id)) {
+        socket.disconnect();
+        set({ authUser: null, socket: null, onlineUsers: [] });
+      }
     });
 
     set({ socket });
@@ -107,7 +118,9 @@ export const useAuthStore = create((set, get) => ({
   },
 
   disconnectSocket: () => {
-    get().socket?.disconnect();
+    const socket = get().socket;
+    socket?.disconnect();
     set({ socket: null, onlineUsers: [] });
+    import("./useCallStore").then(({ useCallStore }) => useCallStore.getState().cleanup("logout"));
   },
 }));

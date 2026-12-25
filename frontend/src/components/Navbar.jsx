@@ -1,7 +1,7 @@
 import React from 'react'
 import { Link } from 'react-router-dom';
 import { useAuthStore } from '../store/useAuthStore'
-import { User, LogOut, MessageSquare, Settings } from "lucide-react";
+import { User, LogOut, MessageSquare, Settings, Phone } from "lucide-react";
 
 const Navbar = () => {
   const {logout, authUser} = useAuthStore();
@@ -29,6 +29,12 @@ const Navbar = () => {
         </div>
 
         <div className='flex items-center gap-2'>
+        {authUser && (
+          <Link to={"/calls"} className="btn btn-sm gap-2">
+            <Phone className="w-4 h-4" />
+            <span className="hidden sm:inline">Calls</span>
+          </Link>
+        )}
         <Link
   to={"/settings"}
   className={`
@@ -38,7 +44,7 @@ const Navbar = () => {
   <Settings className="w-4 h-4" />
   <span className="hidden sm:inline">Settings</span>
 </Link>
-          
+
           {authUser && (
   <>
     <Link to={"/profile"} className={"btn btn-sm gap-2"}>

@@ -1,11 +1,13 @@
-import { X } from "lucide-react";
+import { X, Video } from "lucide-react";
 import { useAuthStore } from "../store/useAuthStore";
 import { useChatStore } from "../store/useChatStore";
+import { useCallStore } from "../store/useCallStore";
 
 const ChatHeader = () => {
   const { selectedUser, selectedGroup, setSelectedUser, setSelectedGroup, typingUsers } =
     useChatStore();
-  const { onlineUsers } = useAuthStore();
+  const { onlineUsers, socket } = useAuthStore();
+  const { phase, startCall } = useCallStore();
 
   const handleClose = () => {
     if (selectedGroup) setSelectedGroup(null);
@@ -90,9 +92,22 @@ const ChatHeader = () => {
           </div>
         </div>
 
-        <button onClick={handleClose} className="btn btn-ghost btn-circle btn-sm">
-          <X size={20} />
-        </button>
+        <div className="flex items-center gap-1">
+          {selectedUser && (
+            <button
+              type="button"
+              onClick={() => startCall(selectedUser)}
+              className="btn btn-ghost btn-circle btn-sm"
+              disabled={!socket?.connected || !isOnline || phase !== "idle"}
+              title={!isOnline ? "User is offline" : "Start video call"}
+            >
+              <Video size={20} />
+            </button>
+          )}
+          <button onClick={handleClose} className="btn btn-ghost btn-circle btn-sm">
+            <X size={20} />
+          </button>
+        </div>
       </div>
     </div>
   );

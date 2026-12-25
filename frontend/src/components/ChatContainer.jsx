@@ -6,6 +6,7 @@ import MessageSkeleton from "./skeletons/MessageSkeleton";
 import SwipeableMessageItem from "./SwipeableMessageItem";
 import { useAuthStore } from "../store/useAuthStore";
 import toast from "react-hot-toast";
+import CallHistoryList from "./calls/CallHistoryList";
 
 const ChatContainer = () => {
   const {
@@ -111,6 +112,8 @@ const ChatContainer = () => {
             }}
           />
         ))}
+
+        {selectedUser?._id && <CallHistoryList withUser={selectedUser._id} compact />}
 
         {/* Scroll anchor div */}
         <div ref={messageEndRef} />

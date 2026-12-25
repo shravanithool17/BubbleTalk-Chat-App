@@ -31,6 +31,7 @@
 - **Group Management**: Create custom groups, assign group avatars, and add multiple contacts instantly.
 - **Live Online Presence**: Dynamic online/offline status tracking with multi-tab socket synchronization per user.
 - **Real-Time Typing Indicators**: Live indicator displaying when the other participant is drafting a message.
+- **One-to-One Video Calls**: Peer-to-peer calls with an in-call duration timer, end-of-call summary, and private, deletable call history for completed, missed, rejected, and cancelled calls. Only call metadata is stored; audio and video are never recorded.
 
 ### 🎙️ Rich Media & Audio Sharing
 - **Voice Notes Recording**: Native browser voice recording with HTML5 `MediaRecorder` API, real-time timer, wave visualizer, instant playback preview, and cloud storage via Cloudinary.
@@ -394,7 +395,8 @@ cd BubbleTalk-Chat-App
 4. Fill in your environment variables:
    ```env
    PORT=5001
-   MONGODB_URI=mongodb+srv://<username>:<password>@cluster0.mongodb.net/bubbletalk?retryWrites=true&w=majority
+   MONGODB_URI=mongodb+srv://<username>:<password>@cluster0.mongodb.net/test?retryWrites=true&w=majority
+   MONGODB_DB_NAME=test
    JWT_SECRET=your_super_secret_jwt_key_here
    NODE_ENV=development
    CLIENT_URL=http://localhost:5173

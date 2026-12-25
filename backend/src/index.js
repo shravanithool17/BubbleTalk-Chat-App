@@ -13,7 +13,7 @@ import { recoverInterruptedCalls } from "./controllers/call.controller.js";
 dotenv.config();
 
 // Allowed frontend origins (no trailing slashes).
-// Set CLIENT_URL on Render, e.g. https://bubble-talk-chat-app-pjda.vercel.app
+// Set CLIENT_URL on Render, e.g. https://bubbletalk-chat-app.vercel.app
 // Middleware
 app.use(express.json({ limit: "10mb" }));
 app.use(cookieParser());

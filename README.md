@@ -17,7 +17,7 @@
 
 **BubbleTalk** is a high-performance, real-time messaging web application built with the modern **MERN stack** (MongoDB, Express, React 19, Node.js) and **Socket.io**. It delivers an interactive messaging experience featuring 1-on-1 private messaging, group chats, live audio recording, GIPHY & WhatsApp-style sticker integration, mobile swipe-to-reply gestures, message reactions, message editing/deletion, live presence tracking, sound alerts, and 32 customizable themes.
 
-[🚀 Live Demo](https://bubble-talk-chat-app-pjda.vercel.app) • [📡 API Server](https://bubbletalk-chat-app.onrender.com) • [🐙 GitHub Repository](https://github.com/shravanithool17/BubbleTalk-Chat-App)
+[🚀 Live Demo](https://bubbletalk-chat-app.vercel.app) • [📡 API Server](https://bubbletalk-chat-app.onrender.com) • [🐙 GitHub Repository](https://github.com/shravanithool17/BubbleTalk-Chat-App)
 
 </div>
 
@@ -470,7 +470,7 @@ cd BubbleTalk-Chat-App
 3. Set Build Command: `npm install`
 4. Set Start Command: `npm start`
 5. Add all Environment Variables from `backend/.env.example` in Render dashboard.
-6. Set `CLIENT_URL` to your production frontend URL (e.g. `https://bubble-talk-chat-app-pjda.vercel.app`).
+6. Set `CLIENT_URL` to your production frontend URL (e.g. `https://bubbletalk-chat-app.vercel.app`).
 
 ### Deploy Frontend on [Vercel](https://vercel.com)
 1. Import your GitHub repository into Vercel.

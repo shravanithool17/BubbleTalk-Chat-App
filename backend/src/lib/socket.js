@@ -25,6 +25,7 @@ export const allowedHttpOrigins = (process.env.CLIENT_URLS || process.env.CLIENT
 allowedHttpOrigins.push(
   "http://localhost:5173",
   "https://bubble-talk-chat-app-pjda.vercel.app",
+  "https://bubbletalk-chat-app.vercel.app",
 );
 
 export const allowedSocketOrigins = new Set(allowedHttpOrigins);

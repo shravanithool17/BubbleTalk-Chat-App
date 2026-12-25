@@ -42,6 +42,7 @@ const CallPanel = () => {
     dismissCallSummary,
   } = useCallStore();
   const [now, setNow] = useState(Date.now());
+  const [expanded, setExpanded] = useState(false);
 
   const localRef = useRef(null);
   const remoteRef = useRef(null);
@@ -55,11 +56,15 @@ const CallPanel = () => {
 
   useEffect(() => {
     if (localRef.current) localRef.current.srcObject = localStream || null;
-  }, [localStream]);
+  }, [localStream, minimized]);
 
   useEffect(() => {
     if (remoteRef.current) remoteRef.current.srcObject = remoteStream || null;
-  }, [remoteStream]);
+  }, [remoteStream, minimized]);
+
+  useEffect(() => {
+    if (phase === "idle" || minimized) setExpanded(false);
+  }, [phase, minimized]);
 
   if (phase === "idle") {
     if (!lastCallSummary) return null;
@@ -103,8 +108,14 @@ const CallPanel = () => {
   const isRingingIncoming = phase === "ringing" && isIncoming;
 
   return (
-    <div className="fixed bottom-4 right-4 z-50 w-[min(92vw,360px)] rounded-2xl border border-base-300 bg-base-100 shadow-2xl overflow-hidden">
-      <div className="flex items-center justify-between px-4 py-3 border-b border-base-300">
+    <div
+      className={`fixed z-50 flex max-h-[calc(100dvh-2rem)] flex-col overflow-hidden rounded-2xl border border-base-300 bg-base-100 shadow-2xl ${
+        expanded
+          ? "inset-0 m-auto h-[min(94dvh,760px)] w-[min(94vw,1040px)] [@media(max-height:480px)]:max-h-[96dvh]"
+          : "bottom-4 right-4 w-[min(92vw,560px)]"
+      }`}
+    >
+      <div className={`flex shrink-0 items-center justify-between gap-2 border-b border-base-300 px-4 py-2 ${expanded ? "[@media(max-height:480px)]:py-0.5" : ""}`}>
         <div className="min-w-0">
           <p className="font-semibold truncate">{peerUser?.fullName || "Video call"}</p>
           <p className="text-xs text-base-content/60 capitalize">
@@ -113,14 +124,25 @@ const CallPanel = () => {
               : phase.replaceAll("_", " ")}
           </p>
         </div>
-        <button type="button" className="btn btn-ghost btn-sm btn-circle" onClick={() => setMinimized(true)}>
-          <Minimize2 size={18} />
-        </button>
+        <div className="flex shrink-0 items-center gap-1">
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm btn-circle"
+            onClick={() => setExpanded(value => !value)}
+            aria-label={expanded ? "Return to floating call" : "Expand video"}
+            title={expanded ? "Return to floating call" : "Expand video"}
+          >
+            {expanded ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
+          </button>
+          <button type="button" className="btn btn-ghost btn-sm btn-circle" onClick={() => setMinimized(true)} aria-label="Minimize call" title="Minimize call">
+            <span aria-hidden="true" className="h-0.5 w-4 rounded bg-current" />
+          </button>
+        </div>
       </div>
 
-      <div className="relative aspect-video bg-black">
-        <video ref={remoteRef} autoPlay playsInline className="size-full object-cover" />
-        <video ref={localRef} autoPlay muted playsInline className="absolute bottom-2 right-2 w-28 aspect-video rounded-lg object-cover border-2 border-base-100 bg-black" />
+      <div className={`relative min-h-0 overflow-hidden bg-black ${expanded ? "flex-1" : "aspect-[4/3] sm:aspect-video"}`}>
+        <video ref={remoteRef} autoPlay playsInline className="size-full object-contain" />
+        <video ref={localRef} autoPlay muted playsInline className="absolute bottom-2 right-2 max-h-[40%] w-1/4 max-w-40 aspect-video rounded-lg object-cover border-2 border-base-100 bg-black" />
         {phase === "ringing" && (
           <div className="absolute inset-0 flex items-center justify-center bg-black/50">
             <div className="text-center text-white">
@@ -135,8 +157,8 @@ const CallPanel = () => {
 
       {error && <p className="px-4 pt-3 text-sm text-error">{error}</p>}
 
-      <div className="flex items-center justify-center gap-3 p-4">
-        {phase === "ringing" && isRingingIncoming ? (
+      <div className={`flex shrink-0 items-center justify-center gap-3 p-3 ${expanded ? "[@media(max-height:480px)]:py-1" : ""}`}>
+        {phase === "ringing" && isIncoming ? (
           <>
             <button type="button" onClick={rejectCall} className="btn btn-error btn-circle" title="Decline">
               <PhoneOff size={20} />

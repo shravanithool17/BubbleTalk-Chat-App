@@ -39,6 +39,12 @@ const triggerDesktopNotification = (title, body, icon) => {
   }
 };
 
+// Adding by id keeps a message single when the response and the socket both deliver it.
+const addMessage = (messages, message) =>
+  messages.some((m) => m._id === message._id) ? messages : [...messages, message];
+
+let latestSearch = null;
+
 export const useChatStore = create((set, get) => ({
   messages: [],
   users: [],
@@ -98,6 +104,7 @@ export const useChatStore = create((set, get) => ({
   },
 
   searchUsers: async (query) => {
+    latestSearch = query;
     if (!query || !query.trim()) {
       set({ searchResults: [], isSearching: false });
       return;
@@ -105,7 +112,7 @@ export const useChatStore = create((set, get) => ({
     set({ isSearching: true });
     try {
       const res = await axiosInstance.get(`/messages/search?query=${encodeURIComponent(query)}`);
-      set({ searchResults: res.data });
+      if (latestSearch === query) set({ searchResults: res.data });
     } catch (error) {
       toast.error(error.response?.data?.message || "Search failed");
     } finally {
@@ -113,13 +120,16 @@ export const useChatStore = create((set, get) => ({
     }
   },
 
-  clearSearch: () => set({ searchResults: [] }),
+  clearSearch: () => {
+    latestSearch = null;
+    set({ searchResults: [], isSearching: false });
+  },
 
   getMessages: async (userId) => {
     set({ isMessagesLoading: true });
     try {
       const res = await axiosInstance.get(`/messages/${userId}`);
-      set({ messages: res.data });
+      if (get().selectedUser?._id === userId) set({ messages: res.data });
     } catch (error) {
       toast.error(error.response?.data?.message || "Something went wrong");
     } finally {
@@ -131,7 +141,7 @@ export const useChatStore = create((set, get) => ({
     set({ isMessagesLoading: true });
     try {
       const res = await axiosInstance.get(`/groups/${groupId}/messages`);
-      set({ messages: res.data });
+      if (get().selectedGroup?._id === groupId) set({ messages: res.data });
     } catch (error) {
       toast.error(error.response?.data?.message || "Failed to load group messages");
     } finally {
@@ -140,7 +150,7 @@ export const useChatStore = create((set, get) => ({
   },
 
   sendMessage: async (messageData) => {
-    const { selectedUser, selectedGroup, messages, users, replyingTo } = get();
+    const { selectedUser, selectedGroup, replyingTo } = get();
 
     const payload = {
       ...messageData,
@@ -156,7 +166,9 @@ export const useChatStore = create((set, get) => ({
     if (selectedGroup) {
       try {
         const res = await axiosInstance.post(`/groups/${selectedGroup._id}/send`, payload);
-        set({ messages: [...messages, res.data], replyingTo: null });
+        if (get().selectedGroup?._id === selectedGroup._id) {
+          set({ messages: addMessage(get().messages, res.data), replyingTo: null });
+        }
       } catch (error) {
         toast.error(error.response?.data?.message || "Failed to send group message");
       }
@@ -166,9 +178,11 @@ export const useChatStore = create((set, get) => ({
     if (selectedUser) {
       try {
         const res = await axiosInstance.post(`/messages/send/${selectedUser._id}`, payload);
-        set({ messages: [...messages, res.data], replyingTo: null });
+        if (get().selectedUser?._id === selectedUser._id) {
+          set({ messages: addMessage(get().messages, res.data), replyingTo: null });
+        }
 
-        const filteredUsers = users.filter((u) => u._id !== selectedUser._id);
+        const filteredUsers = get().users.filter((u) => u._id !== selectedUser._id);
         set({ users: [selectedUser, ...filteredUsers] });
       } catch (error) {
         toast.error(error.response?.data?.message || "Failed to send message");
@@ -287,7 +301,7 @@ export const useChatStore = create((set, get) => ({
       playNotificationSound();
 
       if (selectedGroup && selectedGroup._id === newGroupMsg.groupId) {
-        set({ messages: [...get().messages, newGroupMsg] });
+        set({ messages: addMessage(get().messages, newGroupMsg) });
       } else {
         const groupId = newGroupMsg.groupId;
         let currentGroup = groups.find((g) => g._id === groupId);
@@ -348,7 +362,7 @@ export const useChatStore = create((set, get) => ({
 
     // Listening for direct 1-on-1 messages
     socket.on("newMessage", async (newMessage) => {
-      const { selectedUser, users, setSelectedUser, getUsers } = get();
+      const { users, setSelectedUser, getUsers } = get();
 
       const senderId = newMessage.senderId;
       let senderUser = users.find((u) => u._id === senderId);
@@ -363,8 +377,9 @@ export const useChatStore = create((set, get) => ({
 
       playNotificationSound();
 
+      const { selectedUser } = get();
       if (selectedUser && (newMessage.senderId === selectedUser._id || newMessage.receiverId === selectedUser._id)) {
-        set({ messages: [...get().messages, newMessage] });
+        set({ messages: addMessage(get().messages, newMessage) });
       } else {
         const currentUnread = get().unreadCounts[senderId] || 0;
 

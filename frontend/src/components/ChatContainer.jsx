@@ -16,8 +16,6 @@ const ChatContainer = () => {
     isMessagesLoading,
     selectedUser,
     selectedGroup,
-    subscribeToMessages,
-    unsubscribeFromMessages,
     reactToMessage,
     deleteMessage,
     editMessage,
@@ -40,12 +38,7 @@ const ChatContainer = () => {
     } else if (selectedUser?._id) {
       getMessages(selectedUser._id);
     }
-    subscribeToMessages();
-
-    return () => {
-      unsubscribeFromMessages();
-    };
-  }, [selectedUser?._id, selectedGroup?._id, getMessages, getGroupMessages, subscribeToMessages, unsubscribeFromMessages]);
+  }, [selectedUser?._id, selectedGroup?._id, getMessages, getGroupMessages]);
 
   // Optimized scrolling: Instant on chat change, smooth on new message
   useEffect(() => {

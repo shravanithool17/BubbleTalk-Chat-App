@@ -3,29 +3,28 @@ import Message from "../models/message.model.js";
 import cloudinary from "../lib/cloudinary.js";
 import { getReceiverSocketId, getAllReceiverSocketIds, io } from "../lib/socket.js";
 
+// The only profile fields other users may see.
+const PUBLIC_PROFILE = "fullName profilePic";
+
+const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
 export const getUsersForSidebar = async (req, res) => {
     try {
         const loggedUserId = req.user._id;
 
-        const messages = await Message.find({
-            $or: [{ senderId: loggedUserId }, { receiverId: loggedUserId }]
-        })
-        .select("senderId receiverId createdAt")
-        .sort({ createdAt: -1 })
-        .limit(300);
+        const chats = await Message.aggregate([
+            { $match: { $or: [{ senderId: loggedUserId }, { receiverId: loggedUserId }], receiverId: { $ne: null } } },
+            {
+                $group: {
+                    _id: { $cond: [{ $eq: ["$senderId", loggedUserId] }, "$receiverId", "$senderId"] },
+                    lastMessageAt: { $max: "$createdAt" }
+                }
+            },
+            { $sort: { lastMessageAt: -1 } }
+        ]);
+        const chatUserIds = chats.map(chat => chat._id.toString());
 
-        const chatUserIds = [...new Set(messages.map(m => {
-            if (!m.senderId) return null;
-            const senderStr = m.senderId.toString();
-            const receiverStr = m.receiverId ? m.receiverId.toString() : null;
-
-            if (senderStr === loggedUserId.toString()) {
-                return receiverStr;
-            }
-            return senderStr;
-        }).filter(Boolean))];
-
-        const users = await User.find({ _id: { $in: chatUserIds } }).select("-password");
+        const users = await User.find({ _id: { $in: chatUserIds } }).select(PUBLIC_PROFILE);
 
         const userMap = new Map(users.map(u => [u._id.toString(), u]));
         const orderedUsers = chatUserIds.map(id => userMap.get(id)).filter(Boolean);
@@ -42,18 +41,19 @@ export const searchUsers = async (req, res) => {
         const loggedUserId = req.user._id;
         const { query } = req.query;
 
-        if (!query || !query.trim()) {
+        if (typeof query !== "string" || !query.trim()) {
             return res.status(200).json([]);
         }
 
-        const searchRegex = new RegExp(query.trim(), "i");
+        // Every typed word must be in the name, in any order. Emails only match in full, so they cannot be guessed.
+        const text = query.trim().slice(0, 100);
         const users = await User.find({
             _id: { $ne: loggedUserId },
             $or: [
-                { fullName: searchRegex },
-                { email: searchRegex }
+                { $and: text.split(/\s+/).map(word => ({ fullName: new RegExp(escapeRegex(word), "i") })) },
+                { email: new RegExp(`^${escapeRegex(text)}$`, "i") }
             ]
-        }).select("-password").limit(10);
+        }).select(PUBLIC_PROFILE).sort({ fullName: 1 }).limit(20);
 
         res.status(200).json(users);
     } catch (error) {

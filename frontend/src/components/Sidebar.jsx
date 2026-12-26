@@ -68,17 +68,18 @@ const Sidebar = () => {
     ? displayUsersList.filter((user) => isUserOnline(user._id))
     : displayUsersList;
 
-  if (isUsersLoading) return <SidebarSkeleton />;
+  // Later refreshes keep the list, and an open chat, in place.
+  if (isUsersLoading && users.length === 0 && !selectedGroup) return <SidebarSkeleton />;
 
   return (
     <>
-      <aside className="h-full w-20 lg:w-72 border-r border-base-300 flex flex-col transition-all duration-200">
+      <aside className={`h-full w-full lg:w-72 border-r border-base-300 flex-col ${selectedUser || selectedGroup ? "hidden lg:flex" : "flex"}`}>
         {/* Header & Search Bar */}
         <div className="border-b border-base-300 w-full p-4 space-y-3">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Users className="size-5 text-primary" />
-              <span className="font-medium hidden lg:block text-base">Chats</span>
+              <span className="font-medium text-base">Chats</span>
             </div>
 
             {/* Create Group Button */}
@@ -88,7 +89,7 @@ const Sidebar = () => {
               title="Create New Group"
             >
               <Plus size={16} />
-              <span className="hidden lg:inline text-xs">New Group</span>
+              <span className="text-xs">New Group</span>
             </button>
           </div>
 
@@ -96,7 +97,7 @@ const Sidebar = () => {
           <div className="relative">
             <input
               type="text"
-              placeholder="Search contacts..."
+              placeholder="Search people by name..."
               value={searchQuery}
               onChange={handleSearchChange}
               className="input input-sm input-bordered w-full pl-8 pr-8 text-xs sm:text-sm"
@@ -113,7 +114,7 @@ const Sidebar = () => {
           </div>
 
           {/* Online Filter Toggle */}
-          <div className="hidden lg:flex items-center justify-between gap-2 pt-1">
+          <div className="flex items-center justify-between gap-2 pt-1">
             <label className="cursor-pointer flex items-center gap-2">
               <input
                 type="checkbox"
@@ -135,7 +136,7 @@ const Sidebar = () => {
           {/* GROUPS SECTION (If not searching) */}
           {!isSearchingActive && groups.length > 0 && (
             <div>
-              <p className="hidden lg:block text-[10px] uppercase font-bold text-zinc-400 px-4 mb-1">
+              <p className="text-[10px] uppercase font-bold text-zinc-400 px-4 mb-1">
                 Group Chats ({groups.length})
               </p>
               {groups.map((group) => {
@@ -152,26 +153,20 @@ const Sidebar = () => {
                       ${isSelected ? "bg-base-300 ring-1 ring-base-300" : ""}
                     `}
                   >
-                    <div className="relative mx-auto lg:mx-0">
+                    <div className="relative">
                       <img
                         src={group.groupPic || "/avatar.png"}
                         alt={group.name}
                         className="size-12 object-cover rounded-full border border-primary/20"
                       />
-                      {/* Unread Badge (Mobile) */}
-                      {unread > 0 && !isSelected && (
-                        <span className="lg:hidden absolute -top-1 -right-1 bg-red-500 text-white text-[10px] rounded-full size-4 flex items-center justify-center font-bold">
-                          {unread}
-                        </span>
-                      )}
                     </div>
 
-                    <div className="hidden lg:block text-left min-w-0 flex-1">
+                    <div className="text-left min-w-0 flex-1">
                       <div className="flex items-center justify-between">
                         <span className="font-medium truncate text-sm flex items-center gap-1">
                           👨‍👩‍👧‍👦 {group.name}
                         </span>
-                        {/* Unread Badge (Desktop) */}
+                        {/* Unread Badge */}
                         {unread > 0 && !isSelected && (
                           <span className="bg-red-500 text-white text-xs px-2 py-0.5 rounded-full font-semibold">
                             {unread}
@@ -191,7 +186,7 @@ const Sidebar = () => {
           {/* DIRECT CHATS SECTION */}
           <div>
             {!isSearchingActive && (
-              <p className="hidden lg:block text-[10px] uppercase font-bold text-zinc-400 px-4 mb-1 mt-2">
+              <p className="text-[10px] uppercase font-bold text-zinc-400 px-4 mb-1 mt-2">
                 Direct Contacts
               </p>
             )}
@@ -209,14 +204,17 @@ const Sidebar = () => {
                 return (
                   <button
                     key={user._id}
-                    onClick={() => setSelectedUser(user)}
+                    onClick={() => {
+                      clearSearchInput();
+                      setSelectedUser(user);
+                    }}
                     className={`
                       w-full p-3 flex items-center gap-3
                       hover:bg-base-300 transition-colors relative
                       ${isSelected ? "bg-base-300 ring-1 ring-base-300" : ""}
                     `}
                   >
-                    <div className="relative mx-auto lg:mx-0">
+                    <div className="relative">
                       <img
                         src={user.profilePic || "/avatar.png"}
                         alt={user.fullName}
@@ -231,18 +229,12 @@ const Sidebar = () => {
                         />
                       )}
 
-                      {/* Unread Badge (Mobile) */}
-                      {unread > 0 && !isSelected && (
-                        <span className="lg:hidden absolute -top-1 -right-1 bg-red-500 text-white text-[10px] rounded-full size-4 flex items-center justify-center font-bold">
-                          {unread}
-                        </span>
-                      )}
                     </div>
 
-                    <div className="hidden lg:block text-left min-w-0 flex-1">
+                    <div className="text-left min-w-0 flex-1">
                       <div className="flex items-center justify-between">
                         <span className="font-medium truncate text-sm">{user.fullName}</span>
-                        {/* Unread Badge (Desktop) */}
+                        {/* Unread Badge */}
                         {unread > 0 && !isSelected && (
                           <span className="bg-red-500 text-white text-xs px-2 py-0.5 rounded-full font-semibold">
                             {unread}
@@ -267,7 +259,7 @@ const Sidebar = () => {
                   ? "No users matched your search"
                   : showOnlineOnly
                   ? "No online contacts"
-                  : "No recent chats. Search users or create a group!"}
+                  : "No chats yet. Search for someone by name to send the first message."}
               </div>
             )}
           </div>

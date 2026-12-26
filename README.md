@@ -1,521 +1,410 @@
-# 💬 BubbleTalk — Full-Stack Real-Time Messaging Platform
+# BubbleTalk
 
-<div align="center">
+I built BubbleTalk for friends and couples who want to chat and video call in the same place. You find someone by name, send the first message, and start a video call from the same conversation. It runs in the browser on desktop and mobile.
 
-![BubbleTalk Banner](https://img.shields.io/badge/BubbleTalk-Real--Time%20Chat%20App-6366f1?style=for-the-badge&logo=wechat&logoColor=white)
+**[Open the live app](https://bubbletalk-chat-app.vercel.app)** · [Run it locally](#run-it-locally) · [How calls work](#how-calls-work)
 
-[![React](https://img.shields.io/badge/React-19.2-61DAFB?style=flat-square&logo=react&logoColor=black)](https://react.dev/)
-[![Vite](https://img.shields.io/badge/Vite-8.2-646CFF?style=flat-square&logo=vite&logoColor=white)](https://vitejs.dev/)
-[![Node.js](https://img.shields.io/badge/Node.js-18+-339933?style=flat-square&logo=node.js&logoColor=white)](https://nodejs.org/)
-[![Express](https://img.shields.io/badge/Express-5.2-000000?style=flat-square&logo=express&logoColor=white)](https://expressjs.com/)
-[![Socket.io](https://img.shields.io/badge/Socket.io-4.8-010101?style=flat-square&logo=socket.io&logoColor=white)](https://socket.io/)
-[![MongoDB](https://img.shields.io/badge/MongoDB-Atlas-47A248?style=flat-square&logo=mongodb&logoColor=white)](https://www.mongodb.com/)
-[![TailwindCSS](https://img.shields.io/badge/TailwindCSS-3.4-38B2AC?style=flat-square&logo=tailwind-css&logoColor=white)](https://tailwindcss.com/)
-[![DaisyUI](https://img.shields.io/badge/DaisyUI-32%20Themes-5AD8E6?style=flat-square&logo=daisyui&logoColor=black)](https://daisyui.com/)
-[![Cloudinary](https://img.shields.io/badge/Cloudinary-Media%20CDN-3448C5?style=flat-square&logo=cloudinary&logoColor=white)](https://cloudinary.com/)
-[![License](https://img.shields.io/badge/License-ISC-blue?style=flat-square)](LICENSE)
+To try a call on your own, create two accounts and sign in to each from a different browser.
 
-**BubbleTalk** is a high-performance, real-time messaging web application built with the modern **MERN stack** (MongoDB, Express, React 19, Node.js) and **Socket.io**. It delivers an interactive messaging experience featuring 1-on-1 private messaging, group chats, live audio recording, GIPHY & WhatsApp-style sticker integration, mobile swipe-to-reply gestures, message reactions, message editing/deletion, live presence tracking, sound alerts, and 32 customizable themes.
+![A BubbleTalk conversation on desktop with a shared photo, a quoted reply, emoji reactions and a voice message, next to a sidebar of group and direct chats](docs/screenshots/desktop-chat.webp)
 
-[🚀 Live Demo](https://bubbletalk-chat-app.vercel.app) • [📡 API Server](https://bubbletalk-chat-app.onrender.com) • [🐙 GitHub Repository](https://github.com/shravanithool17/BubbleTalk-Chat-App)
+*Direct and group chats in the sidebar. The open chat has a photo, a quoted reply, reactions and a voice message.*
 
-</div>
+> The screenshots show the real app running locally with demo accounts, sample messages, and illustrated characters in place of camera feeds.
 
----
+## See it in action
 
-## 🌟 Key Features
+### Find someone and say hello
 
-### ⚡ Real-Time Communication
-- **Instant Messaging**: Low-latency, bidirectional message delivery powered by **Socket.io**.
-- **1-on-1 & Group Chats**: Seamlessly switch between private direct conversations and multi-user group spaces.
-- **Group Management**: Create custom groups, assign group avatars, and add multiple contacts instantly.
-- **Live Online Presence**: Dynamic online/offline status tracking with multi-tab socket synchronization per user.
-- **Real-Time Typing Indicators**: Live indicator displaying when the other participant is drafting a message.
-- **One-to-One Video Calls**: Peer-to-peer calls with an in-call duration timer, end-of-call summary, and private, deletable call history for completed, missed, rejected, and cancelled calls. Only call metadata is stored; audio and video are never recorded.
+You don't need an existing chat or an invite. Search for a name, pick the person from the results, and send a message. If they're offline, it will be waiting when they come back.
 
-### 🎙️ Rich Media & Audio Sharing
-- **Voice Notes Recording**: Native browser voice recording with HTML5 `MediaRecorder` API, real-time timer, wave visualizer, instant playback preview, and cloud storage via Cloudinary.
-- **Optimized Image Sharing**: Client-side canvas image compression (down to ~82% quality / 1200px max bounds) prior to upload, minimizing bandwidth and latency.
-- **Interactive Media Picker**:
-  - **Categorized Emojis**: Hundreds of searchable emojis grouped into Popular, Feelings, Gestures, Animals, and Food.
-  - **WhatsApp Sticker Packs**: Pepe, Memes, Chibi Animals, and Reaction badges.
-  - **Integrated GIF Engine**: Preset reaction GIFs and live real-time GIPHY search API integration.
+<table>
+  <tr>
+    <th width="50%">Search by name</th>
+    <th width="50%">Send the first message</th>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/mobile-user-search.webp" width="300" alt="Phone view of BubbleTalk with 'arjun' typed in the search box and Arjun Rao in the results"></td>
+    <td align="center"><img src="docs/screenshots/mobile-first-message.webp" width="300" alt="Phone view of a new chat where Tara introduces herself and Arjun replies"></td>
+  </tr>
+  <tr>
+    <td valign="top">The chat list fills the screen on a phone.</td>
+    <td valign="top">Opening a chat replaces the list; the X goes back to it.</td>
+  </tr>
+</table>
 
-### 📱 Modern Chat UX & Gestures
-- **Swipe-to-Reply Gesture**: Intuitive mobile touch/pointer drag-to-reply gesture with spring animation and tactile feel.
-- **Quoted Threaded Replies**: Interactive reply previews linked to original messages with smooth click-to-scroll navigation.
-- **Emoji Reactions**: Floating emoji reaction tray (`👍`, `❤️`, `😂`, `😮`, `😢`, `🔥`) with grouped reaction badges and real-time counter updates.
-- **Message Lifecycle Controls**: In-place message editing with `(edited)` indicators and real-time deletion.
-- **Audio & Desktop Notifications**: Synthesized Web Audio API chime on new messages and native HTML5 desktop browser notifications.
-- **Live Contact & User Search**: Debounced search across contacts and registered users by name or email.
-- **32 Curated DaisyUI Themes**: Full personalization engine with themes ranging from Light/Dark to Synthwave, Cyberpunk, Dracula, Luxury, Sunset, and Retro.
+### Video call
 
----
+An incoming call takes over the screen on any page of the app and plays a ringtone. Your camera and microphone stay off until you accept.
 
-## 🏗️ System Architecture
+<table>
+  <tr>
+    <th width="50%">Incoming call</th>
+    <th width="50%">Connected</th>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/mobile-incoming-call.webp" width="300" alt="Full-screen incoming video call from Maya Iyer with Decline and Accept buttons"></td>
+    <td align="center"><img src="docs/screenshots/mobile-video-call.webp" width="300" alt="Connected video call with the other person in the main view, a small self-preview in the corner, and microphone, camera and end-call buttons"></td>
+  </tr>
+  <tr>
+    <td valign="top">See who's calling, then accept or decline.</td>
+    <td valign="top">The other person fills the main view, with your preview in the corner.</td>
+  </tr>
+</table>
 
-### 1. High-Level Architecture Overview
+### Keep chatting during a call
 
-```mermaid
-graph TD
-    subgraph Client["Frontend Client (React 19 + Vite)"]
-        UI[User Interface & DaisyUI Components]
-        ZustandAuth[useAuthStore]
-        ZustandChat[useChatStore]
-        ZustandTheme[useThemeStore]
-        AxiosClient[Axios HTTP Client]
-        SocketClient[Socket.io Client]
-    end
+![A BubbleTalk chat on desktop with the ongoing video call minimized to a small window in the lower right corner](docs/screenshots/desktop-minimized-call.webp)
 
-    subgraph CDN["External Cloud Services"]
-        Cloudinary[Cloudinary Media Storage\n(Images & Voice Notes)]
-        GiphyAPI[GIPHY Public API\n(Live GIF Search)]
-    end
+*Minimize the call to keep messaging. Audio and video continue in the small window.*
 
-    subgraph Server["Backend Server (Node.js + Express 5)"]
-        HTTPRouter[Express HTTP Router\n(/api/auth, /api/messages, /api/groups)]
-        AuthMiddleware[JWT Protection Middleware]
-        Controllers[Auth, Message & Group Controllers]
-        SocketServer[Socket.io Engine\n(Presence & Real-Time Broadcast)]
-        SocketMap[(userSocketMap: Set of Sockets)]
-    end
+## What you can do
 
-    subgraph Database["Database Layer"]
-        MongoDB[(MongoDB Atlas\nUsers, Messages, Groups)]
-    end
+**Message people**
+- Chat one to one or in groups with a name and picture.
+- See who's online, and when someone is typing in a direct chat.
+- Reply to a specific message by swiping right on it, or with the reply button on desktop. Tap the quote to jump to the original.
+- React with an emoji, edit your messages, or delete them.
+- Get an unread count, a sound and an in-app alert for new messages.
 
-    UI --> ZustandAuth
-    UI --> ZustandChat
-    UI --> ZustandTheme
-    UI --> GiphyAPI
+**Share more than text**
+- Send photos, which are resized in the browser before upload.
+- Record and send voice messages.
+- Pick emoji and stickers, or search GIFs through GIPHY.
 
-    ZustandAuth --> AxiosClient
-    ZustandChat --> AxiosClient
-    ZustandAuth --> SocketClient
-    ZustandChat --> SocketClient
+**Call**
+- Start a one-to-one video call from a chat or from your call history.
+- Mute your microphone, turn off your camera, or minimize the call.
+- Get a browser notification for a call when BubbleTalk is open in a background tab on desktop. You turn this on yourself in Settings or the sidebar.
+- See completed, missed, declined, cancelled and failed calls with their durations. Deleting an entry only removes it from your own history.
 
-    AxiosClient -->|HTTPS REST API| HTTPRouter
-    SocketClient <===>|WSS WebSocket Events| SocketServer
+**Make it yours**
+- Choose from 32 themes and set a profile picture.
 
-    HTTPRouter --> AuthMiddleware
-    AuthMiddleware --> Controllers
+## How calls work
 
-    Controllers -->|Upload Base64 Media| Cloudinary
-    Controllers -->|CRUD Operations| MongoDB
-    Controllers -->|Emit Direct / Broadcast| SocketServer
+A call uses two separate paths: one to arrange it and one to carry it.
 
-    SocketServer <--> SocketMap
-```
-
----
-
-### 2. Real-Time WebSocket Event Sequence
-
-The following diagram demonstrates the lifecycle of a message, from media processing to database persistence and multi-client socket broadcast:
+1. **Socket.IO arranges the call.** It delivers the ring, accept, decline and hang-up events. It also passes along the connection details the two browsers need to reach each other. This is called signaling.
+2. **WebRTC carries the audio and video.** Once connected, media travels directly between the two browsers when their networks allow it. BubbleTalk's server doesn't receive or record it.
+3. **Cloudflare TURN is the backup route.** Some mobile, office and shared networks block direct connections. When TURN is configured and no direct path works, WebRTC can send the encrypted media through a Cloudflare relay. The backend creates temporary credentials for each request, so the Cloudflare API token never reaches the browser.
 
 ```mermaid
 sequenceDiagram
-    autonumber
-    actor Alice as Alice (Client A)
-    participant FrontA as Alice Frontend
-    participant Server as Express / Socket.io
-    participant Cloud as Cloudinary CDN
-    participant DB as MongoDB Atlas
-    participant FrontB as Bob Frontend
-    actor Bob as Bob (Client B)
+    participant A as Caller's browser
+    participant S as BubbleTalk server
+    participant B as Receiver's browser
 
-    Alice->>FrontA: Type message / Record voice / Select GIF
-    FrontA->>Server: Socket.emit("typing", { receiverId: Bob })
-    Server-->>FrontB: Socket.emit("userTyping", { senderId: Alice })
-    FrontB-->>Bob: Show "typing..." animation
-
-    Alice->>FrontA: Press Send
-    FrontA->>Server: Socket.emit("stopTyping", { receiverId: Bob })
-    Server-->>FrontB: Socket.emit("userStopTyping", { senderId: Alice })
-
-    alt Has Image or Audio
-        FrontA->>Server: POST /api/messages/send/:bobId (Payload + Base64)
-        Server->>Cloud: cloudinary.uploader.upload(media)
-        Cloud-->>Server: Return secure_url
-    else Plain Text Message
-        FrontA->>Server: POST /api/messages/send/:bobId (Text)
-    end
-
-    Server->>DB: Message.create({...})
-    DB-->>Server: Saved Message Document
-    Server->>DB: Populate senderId & replyTo
-    Server-->>FrontA: HTTP 201 Created (Message)
-    Server-->>FrontB: Socket.emit("newMessage", PopulatedMessage)
-
-    FrontB->>FrontB: Play Web Audio chime & trigger desktop notification
-    FrontB-->>Bob: Render new message in active chat / sidebar badge
+    A->>S: call:initiate
+    S->>B: call:incoming
+    Note over B: Rings for up to 30 seconds
+    B->>S: call:accept
+    S->>A: call:accepted
+    A->>S: Offer and network candidates
+    S->>B: Offer and network candidates
+    B->>S: Answer and network candidates
+    S->>A: Answer and network candidates
+    A-->>B: Audio and video over WebRTC
+    Note over A,B: Direct if possible, through TURN if not
 ```
 
----
+### If the connection drops
 
-### 3. Database Entity Relationship Diagram (ERD)
+A connected call isn't limited to 45 seconds. That limit is a recovery window, and it starts only when a call that was already connected loses its connection.
+
+- Both people see **Reconnecting…**, even if the call is minimized.
+- If the connection comes back within 45 seconds, the call continues and the window is cancelled.
+- If it doesn't, the call ends for both people with a message explaining why.
+- If the connection drops again later, a new 45-second window starts.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    subgraph Browser["Browser"]
+        UI["React and Zustand"]
+        RTC["WebRTC"]
+    end
+    subgraph Backend["Node.js server"]
+        API["Express API"]
+        WS["Socket.IO"]
+    end
+    UI -->|"HTTPS with JWT"| API
+    UI <-->|"Live events and call signaling"| WS
+    UI -->|"GIF search"| GIPHY["GIPHY"]
+    API --> DB[("MongoDB")]
+    WS -->|"Call history"| DB
+    API -->|"Photos and voice messages"| CDN["Cloudinary"]
+    API -->|"Temporary call credentials"| TURN["Cloudflare TURN"]
+    RTC <-->|"Direct media"| PEER["Other person's browser"]
+    RTC <-.->|"Relayed media"| TURN
+    TURN <-.-> PEER
+```
+
+| Part | Built with |
+|---|---|
+| Frontend | React 19, Vite 8, Zustand 5, React Router 7, Tailwind CSS 3, daisyUI 4 |
+| Backend | Node.js, Express 5, Socket.IO 4, Mongoose 9 |
+| Data and media | MongoDB, Cloudinary |
+| Sign-in | JWT and bcryptjs |
+| Calls | WebRTC, with STUN and TURN |
+| Hosting | Vercel for the frontend, Render for the backend |
+
+When you send a message, the backend uploads any photo or recording to Cloudinary and saves the message in MongoDB. It then delivers the message to the other person over Socket.IO.
+
+<details>
+<summary>Data model</summary>
 
 ```mermaid
 erDiagram
-    USER ||--o{ MESSAGE : "sends"
-    USER ||--o{ MESSAGE : "receives"
-    GROUP ||--o{ MESSAGE : "contains"
-    USER ||--o{ GROUP : "administers"
-    USER }o--o{ GROUP : "participates_in"
-    MESSAGE ||--o| MESSAGE : "replies_to"
+    USER ||--o{ MESSAGE : sends
+    USER ||--o{ GROUP : administers
+    USER }o--o{ GROUP : joins
+    GROUP ||--o{ MESSAGE : contains
+    MESSAGE |o--o{ MESSAGE : "is replied to by"
+    USER ||--o{ CALL : takes_part_in
 
     USER {
-        ObjectId _id PK
-        string email UK
+        ObjectId _id
+        string email
         string fullName
-        string password "Hashed with bcryptjs"
-        string profilePic "Cloudinary URL"
-        date createdAt
-        date updatedAt
+        string password "bcrypt hash"
+        string profilePic
     }
-
     GROUP {
-        ObjectId _id PK
+        ObjectId _id
         string name
-        string groupPic "Cloudinary URL"
-        ObjectId admin FK "User ref"
-        ObjectId[] members FK "User refs"
-        date createdAt
-        date updatedAt
+        string groupPic
+        ObjectId admin
+        ObjectId[] members
     }
-
     MESSAGE {
-        ObjectId _id PK
-        ObjectId senderId FK "User ref"
-        ObjectId receiverId FK "User ref (optional)"
-        ObjectId groupId FK "Group ref (optional)"
+        ObjectId _id
+        ObjectId senderId
+        ObjectId receiverId "direct messages"
+        ObjectId groupId "group messages"
         string text
-        string image "Cloudinary URL"
-        string audio "Cloudinary URL"
+        string image
+        string audio
+        object[] reactions
         boolean isEdited
-        ObjectId replyTo FK "Message ref (optional)"
-        object replyDetails "Embedded snapshot"
-        Reaction[] reactions "Array of { userId, emoji }"
-        date createdAt
-        date updatedAt
+        ObjectId replyTo
+        object replyDetails "quoted preview"
+    }
+    CALL {
+        ObjectId _id
+        string callId
+        ObjectId callerId
+        ObjectId recipientId
+        string status
+        date startedAt
+        date connectedAt
+        date endedAt
+        number durationSeconds
+        ObjectId[] deletedBy "hidden for these users"
     }
 ```
 
----
+</details>
 
-## 💻 Tech Stack & Tooling
+<details>
+<summary>Project structure</summary>
 
-| Domain | Technology | Purpose |
-|---|---|---|
-| **Frontend Framework** | [React 19](https://react.dev/) | Component architecture, Virtual DOM, and hooks |
-| **Bundler & Tooling** | [Vite 8](https://vitejs.dev/) | Lightning-fast HMR and optimized production build |
-| **Styling & Design** | [Tailwind CSS 3](https://tailwindcss.com/) + [DaisyUI 4](https://daisyui.com/) | Responsive styling, component primitives, and 32 themes |
-| **Global State** | [Zustand 5](https://zustand-demo.pmnd.rs/) | Lightweight, hook-based state management |
-| **Real-Time Client** | [Socket.io-client 4](https://socket.io/) | WebSocket connection, event pub/sub, auto-reconnection |
-| **Routing** | [React Router DOM 7](https://reactrouter.com/) | Client-side routing and protected view navigation |
-| **Icons & UI FX** | [Lucide React](https://lucide.dev/) + [React Hot Toast](https://react-hot-toast.com/) | Modern vector icons and notification toasts |
-| **Backend Runtime** | [Node.js](https://nodejs.org/) | Server JavaScript runtime |
-| **Web Framework** | [Express 5](https://expressjs.com/) | RESTful API routes, middleware pipeline, and CORS |
-| **Real-Time Server** | [Socket.io 4](https://socket.io/) | Server-side WebSocket lifecycle & multi-socket pooling |
-| **Database & ODM** | [MongoDB](https://www.mongodb.com/) + [Mongoose 9](https://mongoosejs.com/) | Document database with compound schema indexing |
-| **Cloud CDN & Media** | [Cloudinary SDK](https://cloudinary.com/) | Cloud storage and optimization for images and voice notes |
-| **Authentication** | [JWT](https://jwt.io/) + [bcryptjs](https://github.com/dcodeIO/bcrypt.js) | Stateless auth with HTTP-only cookies and token headers |
-| **Deployment** | [Vercel](https://vercel.com/) + [Render](https://render.com/) | CDN edge frontend and managed cloud backend hosting |
-
----
-
-## 📡 API Reference
-
-### 🔐 Authentication Routes (`/api/auth`)
-
-| Method | Endpoint | Access | Description |
-|---|---|---|---|
-| `POST` | `/api/auth/signup` | Public | Register new user account with hashed password |
-| `POST` | `/api/auth/login` | Public | Authenticate user credentials and issue JWT cookie/token |
-| `POST` | `/api/auth/logout` | Public | Clear auth cookie and invalidate session |
-| `GET` | `/api/auth/check` | Protected | Verify active user JWT and retrieve profile data |
-| `PUT` | `/api/auth/update-profile`| Protected | Upload and update user profile avatar via Cloudinary |
-
-### 💬 Messaging Routes (`/api/messages`)
-
-| Method | Endpoint | Access | Description |
-|---|---|---|---|
-| `GET` | `/api/messages/users` | Protected | Fetch chat contacts list for active sidebar |
-| `GET` | `/api/messages/search?query=` | Protected | Debounced search for users by name or email |
-| `GET` | `/api/messages/:id` | Protected | Fetch all 1-on-1 messages with a specific user |
-| `POST` | `/api/messages/send/:id` | Protected | Send message (text, compressed image, audio note, reply) |
-| `PUT` | `/api/messages/react/:id` | Protected | Add, toggle, or remove emoji reaction on a message |
-| `PUT` | `/api/messages/edit/:id` | Protected | Edit message content (author only, sets `isEdited`) |
-| `DELETE` | `/api/messages/:id` | Protected | Delete a message permanently (author only) |
-
-### 👨‍👩‍👧‍👦 Group Routes (`/api/groups`)
-
-| Method | Endpoint | Access | Description |
-|---|---|---|---|
-| `POST` | `/api/groups/create` | Protected | Create a new group with custom name, avatar, and members |
-| `GET` | `/api/groups` | Protected | Fetch all groups the authenticated user belongs to |
-| `GET` | `/api/groups/:groupId/messages` | Protected | Retrieve all messages within a specific group |
-| `POST` | `/api/groups/:groupId/send` | Protected | Send text, image, audio, or reply inside a group |
-
-### 🩺 System Route
-
-| Method | Endpoint | Access | Description |
-|---|---|---|---|
-| `GET` | `/health` | Public | Server health-check endpoint |
-
----
-
-## ⚡ Socket.IO Events Matrix
-
-| Event Name | Direction | Payload | Description |
-|---|---|---|---|
-| `connection` | Client ➔ Server | `{ query: { userId } }` | Client initiates connection with their User ID |
-| `getOnlineUsers` | Server ➔ Client | `string[]` (User IDs) | Broadcasts active online user IDs to all clients |
-| `typing` | Client ➔ Server | `{ receiverId }` | Emits typing state when user starts typing |
-| `stopTyping` | Client ➔ Server | `{ receiverId }` | Emits stop-typing state when user stops typing |
-| `userTyping` | Server ➔ Client | `{ senderId }` | Notifies receiver that sender is currently typing |
-| `userStopTyping` | Server ➔ Client | `{ senderId }` | Notifies receiver that sender stopped typing |
-| `newMessage` | Server ➔ Client | `Message` object | Delivers newly saved direct message to receiver |
-| `newGroupMessage`| Server ➔ Client | `Message` object | Broadcasts newly saved group message to group members |
-| `groupCreated` | Server ➔ Client | `Group` object | Notifies invited users when a new group is created |
-| `messageReaction`| Server ➔ Client | `Message` object | Synchronizes updated emoji reactions across clients |
-| `messageEdited` | Server ➔ Client | `Message` object | Synchronizes updated message content across clients |
-| `messageDeleted`| Server ➔ Client | `messageId` (string) | Signals clients to purge deleted message from view |
-| `disconnect` | Client ➔ Server | — | Removes socket from pool and updates online users |
-
----
-
-## 📂 Project Structure
-
-```plaintext
-BubbleTalk-Chat-App/
-├── backend/
-│   ├── src/
-│   │   ├── controllers/
-│   │   │   ├── auth.controller.js       # Signup, login, logout, profile update
-│   │   │   ├── group.controller.js      # Group creation, message retrieval, sending
-│   │   │   └── message.controller.js    # 1-on-1 messages, reactions, edits, deletes, search
-│   │   ├── lib/
-│   │   │   ├── cloudinary.js            # Cloudinary SDK configuration
-│   │   │   ├── db.js                    # MongoDB connection helper
-│   │   │   ├── socket.js                # Socket.io server instance & socket pool mapping
-│   │   │   └── utils.js                 # JWT cookie generation helper
-│   │   ├── middleware/
-│   │   │   └── auth.middleware.js       # ProtectRoute JWT authentication guard
-│   │   ├── models/
-│   │   │   ├── group.model.js           # Mongoose schema for group rooms
-│   │   │   ├── message.model.js         # Mongoose schema for messages, replies & reactions
-│   │   │   └── user.model.js            # Mongoose schema for registered users
-│   │   ├── routes/
-│   │   │   ├── auth.route.js            # Auth route definitions
-│   │   │   ├── group.route.js           # Group chat route definitions
-│   │   │   └── message.route.js         # Message route definitions
-│   │   └── index.js                     # Express app setup, CORS, HTTP & Socket server
-│   ├── .env.example                     # Backend environment variable template
-│   └── package.json                     # Backend scripts and dependencies
-│
-├── frontend/
-│   ├── public/                          # Static public assets (avatar, icons)
-│   ├── src/
-│   │   ├── assets/                      # UI static assets
-│   │   ├── components/
-│   │   │   ├── skeletons/               # Loading skeleton placeholders
-│   │   │   ├── AuthImagePattern.jsx     # Decorative grid pattern for auth pages
-│   │   │   ├── ChatContainer.jsx        # Main chat message list & auto-scroll
-│   │   │   ├── ChatHeader.jsx           # Active chat user/group header & status
-│   │   │   ├── CreateGroupModal.jsx     # Modal for creating group chats
-│   │   │   ├── MediaPicker.jsx          # Emojis, stickers & GIPHY GIF search
-│   │   │   ├── MessageInput.jsx         # Text input, image compressor & voice recorder
-│   │   │   ├── Navbar.jsx               # Top navigation bar
-│   │   │   ├── NoChatSelected.jsx       # Welcome placeholder screen
-│   │   │   ├── Sidebar.jsx              # Search, contact list, groups & online filter
-│   │   │   └── SwipeableMessageItem.jsx # Message item with swipe-to-reply & reactions
-│   │   ├── constants/
-│   │   │   └── index.js                 # 32 DaisyUI theme identifiers
-│   │   ├── lib/
-│   │   │   ├── axios.js                 # Axios instance with auth interceptor
-│   │   │   └── utils.js                 # Time formatting utilities
-│   │   ├── pages/
-│   │   │   ├── HomePage.jsx             # Main dashboard (Sidebar + Chat)
-│   │   │   ├── LoginPage.jsx            # Sign-in page
-│   │   │   ├── ProfilePage.jsx          # Profile details & avatar upload
-│   │   │   ├── SettingsPage.jsx         # 32-theme selector & preview
-│   │   │   └── SignUpPage.jsx           # Registration page
-│   │   ├── store/
-│   │   │   ├── useAuthStore.js          # Zustand auth state & socket lifecycle
-│   │   │   ├── useChatStore.js          # Zustand messages, groups, reactions & audio
-│   │   │   └── useThemeStore.js         # Zustand theme selector & local storage sync
-│   │   ├── App.jsx                      # App router & theme provider
-│   │   ├── index.css                    # Tailwind CSS base imports
-│   │   └── main.jsx                     # Vite React entry point
-│   ├── .env.example                     # Frontend environment variable template
-│   ├── tailwind.config.js               # Tailwind configuration & DaisyUI plugins
-│   ├── vite.config.js                   # Vite React build configuration
-│   └── package.json                     # Frontend dependencies & scripts
-│
-├── .gitignore
-├── package.json                         # Root build scripts
-└── README.md                            # Complete Project Documentation
+```text
+backend/
+  src/
+    controllers/   auth, messages, groups and call history
+    lib/           Socket.IO, call signaling, database, Cloudinary
+    middleware/    JWT check for protected routes
+    models/        user, message, group, call
+    routes/        REST routes, including TURN credentials
+  test/            user search, call signaling and TURN tests
+frontend/
+  src/
+    components/    chat, sidebar, media picker
+      calls/       call screen, call history, notification prompt
+    lib/           WebRTC, ringtone, notifications, API client
+    pages/         home, calls, profile, settings, sign-in, sign-up
+    store/         Zustand stores for sign-in, chats, calls, themes
+  test/            chat, call and alert tests
+docs/screenshots/  images used in this README
 ```
 
----
+</details>
 
-## 🚀 Getting Started
+<details>
+<summary>API routes</summary>
 
-### 1. Prerequisites
-Ensure you have the following installed on your local machine:
-- **Node.js** (v18.0.0 or higher)
-- **npm** (v9.0.0 or higher) or **yarn** / **pnpm**
-- **MongoDB Atlas** account (or local MongoDB daemon)
-- **Cloudinary** account (free tier works great)
+Every route needs a signed-in user except sign-up, login, logout and the health check.
 
----
+| Method | Path | What it does |
+|---|---|---|
+| `POST` | `/api/auth/signup` | Create an account |
+| `POST` | `/api/auth/login` | Sign in |
+| `POST` | `/api/auth/logout` | Clear the session cookie |
+| `GET` | `/api/auth/check` | Get the signed-in user |
+| `PUT` | `/api/auth/update-profile` | Change your profile picture |
+| `GET` | `/api/messages/users` | List people you've chatted with, newest first |
+| `GET` | `/api/messages/search?query=` | Find people by name or exact email |
+| `GET` | `/api/messages/:id` | Load your chat with a user |
+| `POST` | `/api/messages/send/:id` | Send a direct message |
+| `PUT` | `/api/messages/react/:id` | Add, change or remove a reaction |
+| `PUT` | `/api/messages/edit/:id` | Edit your message |
+| `DELETE` | `/api/messages/:id` | Delete your message |
+| `POST` | `/api/groups/create` | Create a group |
+| `GET` | `/api/groups` | List your groups |
+| `GET` | `/api/groups/:groupId/messages` | Load group messages |
+| `POST` | `/api/groups/:groupId/send` | Send a group message |
+| `GET` | `/api/calls` | Load your call history |
+| `DELETE` | `/api/calls` | Clear your call history |
+| `DELETE` | `/api/calls/:id` | Delete one entry from your call history |
+| `GET` | `/api/calls/ice` | Get STUN and TURN servers for a call |
+| `GET` | `/health` | Check that the server is running |
 
-### 2. Clone the Repository
+</details>
+
+<details>
+<summary>Socket.IO events</summary>
+
+The server checks the user's JWT before accepting a socket connection.
+
+| Direction | Events |
+|---|---|
+| Browser to server | `typing`, `stopTyping` |
+| Server to browser | `socketIdentity`, `getOnlineUsers`, `userTyping`, `userStopTyping`, `newMessage`, `newGroupMessage`, `groupCreated`, `messageReaction`, `messageEdited`, `messageDeleted` |
+| Calls, browser to server | `call:initiate`, `call:accept`, `call:reject`, `call:cancel`, `call:end`, `call:resume` |
+| Calls, server to browser | `call:incoming`, `call:accepted`, `call:ended`, `call:resumed`, `call:history-updated` |
+| Calls, both ways | `call:offer`, `call:answer`, `call:ice-candidate`, `call:connected` |
+
+</details>
+
+## Run it locally
+
+You'll need:
+
+- Node.js 20.19 or later in the 20.x line, or 22.12 or later
+- A MongoDB database, either local or on Atlas
+- A Cloudinary account for photos, voice messages, and profile and group pictures
+
+**1. Get the code**
+
 ```bash
 git clone https://github.com/shravanithool17/BubbleTalk-Chat-App.git
 cd BubbleTalk-Chat-App
 ```
 
----
+**2. Start the backend**
 
-### 3. Backend Setup
-1. Navigate to the `backend` directory:
-   ```bash
-   cd backend
-   ```
-2. Install dependencies:
-   ```bash
-   npm install
-   ```
-3. Create a `.env` file based on `.env.example`:
-   ```bash
-   cp .env.example .env
-   ```
-4. Fill in your environment variables:
-   ```env
-   PORT=5001
-   MONGODB_URI=mongodb+srv://<username>:<password>@cluster0.mongodb.net/test?retryWrites=true&w=majority
-   MONGODB_DB_NAME=test
-   JWT_SECRET=your_super_secret_jwt_key_here
-   NODE_ENV=development
-   CLIENT_URL=http://localhost:5173
+```bash
+cd backend
+npm install
+cp .env.example .env
+```
 
-   # Cloudinary Credentials
-   CLOUDINARY_CLOUD_NAME=your_cloud_name
-   CLOUDINARY_API_KEY=your_api_key
-   CLOUDINARY_API_SECRET=your_api_secret
-   ```
-5. Start the backend development server:
-   ```bash
-   npm run dev
-   ```
-   *The backend will boot up at `http://localhost:5001`.*
+Fill in `backend/.env`:
 
----
+```env
+PORT=5001
+MONGODB_URI=your_mongodb_connection_string
+MONGODB_DB_NAME=bubbletalk
+JWT_SECRET=a_long_random_string
+NODE_ENV=development
+CLIENT_URL=http://localhost:5173
 
-### 4. Frontend Setup
-1. Open a new terminal and navigate to the `frontend` directory:
-   ```bash
-   cd ../frontend
-   ```
-2. Install dependencies:
-   ```bash
-   npm install
-   ```
-3. Create a `.env` file based on `.env.example`:
-   ```bash
-   cp .env.example .env
-   ```
-4. Define your API base URL:
-   ```env
-   VITE_BACKEND_URL=http://localhost:5001
-   ```
-5. Start the Vite development server:
-   ```bash
-   npm run dev
-   ```
-   *The frontend will run at `http://localhost:5173`.*
+CLOUDINARY_CLOUD_NAME=your_cloudinary_cloud_name
+CLOUDINARY_API_KEY=your_cloudinary_api_key
+CLOUDINARY_API_SECRET=your_cloudinary_api_secret
 
----
+STUN_URLS=stun:stun.l.google.com:19302
+TURN_KEY_ID=
+TURN_KEY_API_TOKEN=
+METERED_TURN_API_KEY=
+TURN_URLS=
+TURN_SECRET=
+```
 
-## ⚙️ Environment Variables Reference
+Leave the TURN values empty for calls between browsers on the same computer. That includes clearing the example `TURN_URLS` and `TURN_SECRET` values that come with `.env.example`.
 
-### Backend (`backend/.env`)
+```bash
+npm run dev
+```
 
-| Variable | Description | Example |
+**3. Start the frontend** in a second terminal, from the project folder:
+
+```bash
+cd frontend
+npm install
+cp .env.example .env
+npm run dev
+```
+
+Open <http://localhost:5173>. The example file already points the frontend to `http://localhost:5001`.
+
+Browsers only allow camera and microphone access on `localhost` or over HTTPS, so opening your computer's IP address from a phone won't be enough to test calls.
+
+### Environment variables
+
+**Backend (`backend/.env`)**
+
+| Variable | Needed? | What it's for |
 |---|---|---|
-| `PORT` | Port for Express & Socket.io server | `5001` |
-| `MONGODB_URI` | MongoDB Atlas connection string | `mongodb+srv://...` |
-| `JWT_SECRET` | Secret key used to sign JWT tokens | `mysupersecretjwtkey` |
-| `NODE_ENV` | Runtime environment (`development` / `production`) | `development` |
-| `CLIENT_URL` | Allowed origin for CORS | `http://localhost:5173` |
-| `CLOUDINARY_CLOUD_NAME` | Cloudinary cloud account name | `mycloud` |
-| `CLOUDINARY_API_KEY` | Cloudinary API Key | `123456789012345` |
-| `CLOUDINARY_API_SECRET` | Cloudinary API Secret | `AbCdEf123456789` |
+| `MONGODB_URI` | Yes | MongoDB connection string |
+| `MONGODB_DB_NAME` | No | Database name; overrides the one in the connection string |
+| `JWT_SECRET` | Yes | Signs login sessions |
+| `CLIENT_URL` | For your own domain | Frontend address allowed to use the API, without a trailing slash |
+| `CLIENT_URLS` | No | Comma-separated list, used instead of `CLIENT_URL` |
+| `NODE_ENV` | Yes | `development` locally, `production` when deployed |
+| `PORT` | No | Defaults to `5001` |
+| `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | For uploads | Photos, voice messages, and profile and group pictures |
+| `STUN_URLS` | No | Comma-separated STUN servers; not used when Cloudflare or Metered is set |
+| `TURN_KEY_ID`, `TURN_KEY_API_TOKEN` | For Cloudflare TURN | Set both or neither |
+| `METERED_TURN_API_KEY` | No | Metered TURN, used only when neither Cloudflare value is set |
+| `TURN_URLS`, `TURN_SECRET` | No | Your own TURN server, used only without Cloudflare or Metered |
 
-### Frontend (`frontend/.env`)
+If you use Metered, change the Metered address in `backend/src/routes/call.route.js` to your own.
 
-| Variable | Description | Example |
-|---|---|---|
-| `VITE_BACKEND_URL` | Base URL pointing to the backend server | `http://localhost:5001` |
+**Frontend (`frontend/.env`)**
 
----
-
-## 🚢 Deployment Guide
-
-### Deploy Backend on [Render](https://render.com)
-1. Create a new **Web Service** on Render and connect your GitHub repository.
-2. Set Root Directory to `backend`.
-3. Set Build Command: `npm install`
-4. Set Start Command: `npm start`
-5. Add all Environment Variables from `backend/.env.example` in Render dashboard.
-6. Set `CLIENT_URL` to your production frontend URL (e.g. `https://bubbletalk-chat-app.vercel.app`).
-
-### Deploy Frontend on [Vercel](https://vercel.com)
-1. Import your GitHub repository into Vercel.
-2. Set Root Directory to `frontend`.
-3. Framework Preset: **Vite**.
-4. Set Build Command: `npm run build`
-5. Set Output Directory: `dist`
-6. Add Environment Variable:
-   - `VITE_BACKEND_URL`: `https://bubbletalk-chat-app.onrender.com`
-7. Deploy!
-
----
-
-## 🎨 Themes Showcase
-
-BubbleTalk ships with **32 DaisyUI themes** out of the box, accessible via the in-app **Settings** page:
-
-| Theme Categories | Available Themes |
+| Variable | What it's for |
 |---|---|
-| **Clean & Light** | `light`, `cupcake`, `bumblebee`, `emerald`, `corporate`, `garden`, `lofi`, `pastel`, `wireframe`, `lemonade`, `winter` |
-| **Dark & Midnight** | `dark`, `synthwave`, `halloween`, `forest`, `black`, `luxury`, `dracula`, `night`, `coffee`, `dim`, `sunset` |
-| **Vibrant & Expressive** | `cyberpunk`, `valentine`, `aqua`, `fantasy`, `cmyk`, `autumn`, `business`, `acid`, `nord` |
+| `VITE_BACKEND_URL` | Backend address, such as `http://localhost:5001` |
 
----
+Never commit a `.env` file, and keep every TURN and Cloudinary secret on the backend.
 
-## 🤝 Contributing
+### Tests
 
-Contributions, issues, and feature requests are welcome!
-1. Fork the Project (`git checkout -b feature/AmazingFeature`)
-2. Commit your Changes (`git commit -m 'Add some AmazingFeature'`)
-3. Push to the Branch (`git push origin feature/AmazingFeature`)
-4. Open a Pull Request
+```bash
+cd backend
+npm test
 
----
+cd ../frontend
+npm test
+npm run build
+```
 
-## 📄 License
+## Deploy your own copy
 
-This project is open-source and licensed under the [ISC License](LICENSE).
+**Backend on Render:** create a Web Service with `backend` as the root directory, `npm install` as the build command and `npm start` as the start command. Add the backend variables, set `NODE_ENV=production`, and set `CLIENT_URL` to your frontend address.
 
----
+**Frontend on Vercel:** import the repository with `frontend` as the root directory and the Vite preset. Set `VITE_BACKEND_URL` to your backend address, then deploy.
 
-<div align="center">
+For calls between different networks, set up Cloudflare TURN on the backend too.
 
-Made with ❤️ by [Shravani Thool](https://github.com/shravanithool17)
+## Current limitations
 
-⭐ Star this repository if you find it helpful!
+- **Notifications need BubbleTalk to be open.** Nothing arrives when the app is closed. Browser notifications also don't work on Android, even while it's open.
+- **Calls are one to one.** There are no group calls.
+- **Real-device testing isn't finished.** I've tested calls, reconnection and mobile layouts in desktop Chrome with simulated cameras and a local relay. I haven't confirmed a full call between two real phones, or one through the live Cloudflare relay.
+- **Phone screens don't have the photo button yet.** Stickers, GIFs and voice messages do work there.
+- **Group updates aren't fully live.** New messages appear immediately, but other members may need to reopen the chat to see reactions, edits and deletions. You also can't change a group after creating it.
+- **Messages aren't end-to-end encrypted.** They're stored in the app's database.
 
-</div>
+## Contributing
+
+Issues and pull requests are welcome. For a larger change, please open an issue first so we can talk it through.
+
+## License
+
+The backend package lists the ISC license. A `LICENSE` file hasn't been added yet.
+
+Built by [Shravani Thool](https://github.com/shravanithool17).

@@ -6,7 +6,7 @@ const userActiveCalls = new Map();
 const invitationCount = new Map();
 const pendingEndings = new Map();
 const RING_TIMEOUT_MS = 30_000;
-const RECONNECT_GRACE_MS = 30_000;
+const RECONNECT_GRACE_MS = 45_000;
 
 function profile(user) {
   return {
@@ -293,11 +293,13 @@ export function registerCallSignaling(
     if (!call || call.ended || ![call.callerId, call.recipientId].includes(userId)) {
       return ack(callback, { error: "INVALID_CALL" });
     }
+    const isConnectionProblem =
+      (call.phase === "connecting" && reason === "connection_failed") ||
+      (call.phase === "connected" && reason === "connection_lost");
     const result = await endCall(
       io,
       call,
-      call.phase === "ringing" ? "no_answer"
-        : call.phase === "connecting" && reason === "connection_failed" ? reason : "ended",
+      call.phase === "ringing" ? "no_answer" : isConnectionProblem ? reason : "ended",
       getSocketsForUser,
       CallRecord,
     );

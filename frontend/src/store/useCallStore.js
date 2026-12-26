@@ -7,6 +7,8 @@ let webrtc = null;
 let subscribedSocket = null;
 let setupTimeout = null;
 let ringTimeout = null;
+let reconnectTimeout = null;
+const RECONNECT_LIMIT_MS = 45_000;
 
 // Renegotiates a connected call's network path, for example after switching networks.
 // Only the caller offers, so both sides cannot restart at the same time.
@@ -28,17 +30,38 @@ function showConnectionFailure(hasRelay) {
   { duration: 8000 });
 }
 
+const showConnectionLost = () => toast.error(
+  "The call ended because the connection was lost. Check your internet and try again.",
+  { duration: 8000 },
+);
+
+// Starts one limit per interruption, so repeated failures while reconnecting do not extend it.
+function startReconnecting(set, get) {
+  if (get().reconnecting) return;
+  set({ reconnecting: true });
+  reconnectTimeout = endCallAfter(get, {
+    callId: get().callId, phase: "connected", reason: "connection_lost", delay: RECONNECT_LIMIT_MS,
+  });
+}
+
 function createPeerConnection(socket, set, get) {
   return new WebRtcConnection(
     (remoteStream) => set({ remoteStream }),
     (state) => {
       if (state === "connected" || state === "completed") {
         const callId = get().callId;
-        set({ phase: "connected", connectedAt: get().connectedAt || new Date().toISOString(), error: null });
+        clearTimeout(reconnectTimeout);
+        set({
+          phase: "connected",
+          connectedAt: get().connectedAt || new Date().toISOString(),
+          error: null,
+          reconnecting: false,
+        });
         if (callId) socket.emit("call:connected", { callId });
       }
       if (state === "failed" || state === "disconnected") {
-        set({ error: "Network connection interrupted" });
+        if (get().phase === "connected") startReconnecting(set, get);
+        else set({ error: "Network connection interrupted" });
       }
       if (state === "failed") {
         if (get().phase === "connected") void restartIce(socket, get);
@@ -73,6 +96,7 @@ function createCallSummary(state, reason, result = {}) {
 const clearTimers = () => {
   clearTimeout(setupTimeout);
   clearTimeout(ringTimeout);
+  clearTimeout(reconnectTimeout);
 };
 
 // A deadline may only end the call it was set for, and only while that call is still in the phase it limits.
@@ -91,6 +115,7 @@ export const useCallStore = create((set, get) => ({
   cameraEnabled: true,
   minimized: false,
   error: null,
+  reconnecting: false,
   ringtoneBlocked: false,
   isIncoming: false,
   connectedAt: null,
@@ -172,6 +197,9 @@ export const useCallStore = create((set, get) => ({
       if (callId !== get().callId) return;
       const current = get();
       if (reason === "connection_failed") showConnectionFailure(webrtc?.hasRelay);
+      // The server reports "disconnected" when the other person's connection never came back.
+      const connectionLost = reason === "connection_lost" || reason === "disconnected";
+      if (connectionLost && current.phase === "connected") showConnectionLost();
       get().cleanup(reason);
       if (reason !== "accepted_elsewhere") {
         set({
@@ -350,8 +378,11 @@ export const useCallStore = create((set, get) => ({
     const summary = createCallSummary(current, reason);
     const connectionFailed = reason === "connection_failed" || reason === "setup_timeout";
     if (connectionFailed) showConnectionFailure(webrtc?.hasRelay);
+    if (reason === "connection_lost") showConnectionLost();
+    const reportedReason = connectionFailed ? "connection_failed"
+      : reason === "connection_lost" ? reason : undefined;
     if (socket && callId) {
-      socket.emit("call:end", connectionFailed ? { callId, reason: "connection_failed" } : { callId }, (result) => {
+      socket.emit("call:end", reportedReason ? { callId, reason: reportedReason } : { callId }, (result) => {
         if (result?.status) set({ lastCallSummary: { ...summary, ...result } });
       });
     }
@@ -404,6 +435,7 @@ export const useCallStore = create((set, get) => ({
       error: reason && reason !== "ended" && reason !== "rejected" && reason !== "cancelled" ? get().error : null,
       isIncoming: false,
       connectedAt: null,
+      reconnecting: false,
     });
   },
 }));

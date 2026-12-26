@@ -29,6 +29,7 @@ const CallPanel = () => {
     cameraEnabled,
     minimized,
     error,
+    reconnecting,
     ringtoneBlocked,
     isIncoming,
     connectedAt,
@@ -116,6 +117,7 @@ const CallPanel = () => {
   const name = peerUser?.fullName || "Video call";
   const photo = peerUser?.profilePic || "/avatar.png";
   const status = isRingingIncoming ? "Incoming video call"
+    : reconnecting ? "Reconnecting…"
     : phase === "ringing" ? "Calling..."
       : phase === "connected" && connectedAt
         ? formatDuration(Math.max(0, Math.floor((now - new Date(connectedAt).getTime()) / 1000)))
@@ -154,6 +156,12 @@ const CallPanel = () => {
             </>
           )}
         </div>
+      )}
+
+      {reconnecting && !minimized && (
+        <p role="status" className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-black/70 px-5 py-2.5 text-lg font-medium">
+          {status}
+        </p>
       )}
 
       <video
@@ -196,7 +204,7 @@ const CallPanel = () => {
               {!showPhoto && (
                 <>
                   <p className="truncate font-semibold">{name}</p>
-                  <p className="text-xs text-white/70">{status}</p>
+                  {!reconnecting && <p className="text-xs text-white/70">{status}</p>}
                 </>
               )}
               {error && <p role="alert" className="mt-1 text-sm text-red-300">{error}</p>}

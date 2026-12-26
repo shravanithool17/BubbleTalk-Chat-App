@@ -73,7 +73,7 @@ test("disconnecting an unaccepted tab does not end the accepted device's call", 
     socketId === "caller-device" && event === "call:ended" && payload.callId === callId), false);
 
   await acceptedTab.trigger("disconnect");
-  t.mock.timers.tick(30_000);
+  t.mock.timers.tick(45_000);
   await settle();
   assert.ok(delivered.some(({ socketId, event, payload }) =>
     socketId === "caller-device" && event === "call:ended" &&
@@ -245,7 +245,10 @@ test("a connected call survives a dropped socket that resumes, and still ends if
   assert.equal(delivered[0].event, "call:offer", "a connected call can renegotiate its network path");
 
   await sockets["drop-a"].trigger("disconnect");
-  t.mock.timers.tick(30_000);
+  t.mock.timers.tick(44_999);
+  await settle();
+  assert.equal(endings(callId).length, 0);
+  t.mock.timers.tick(1);
   await settle();
   assert.equal(endings(callId)[0].payload.reason, "disconnected");
   await sockets["drop-a"].trigger("call:resume", { callId }, (result) => { response = result; });
@@ -298,4 +301,19 @@ test("a device that connects while a call is ringing rings too, but not after it
   await settle();
   connect("third-device", "late-recipient");
   assert.equal(rang("third-device").length, 0);
+});
+
+test("a lost connection ends a connected call once and tells both people why", async () => {
+  const { records, sockets, dial, endings } = createCallHarness(["lost-a", "lost-b"]);
+  const callId = await dial("lost-a", "lost-b");
+  await sockets["lost-b"].trigger("call:accept", { callId });
+  await sockets["lost-a"].trigger("call:connected", { callId });
+
+  await Promise.all([
+    sockets["lost-a"].trigger("call:end", { callId, reason: "connection_lost" }),
+    sockets["lost-b"].trigger("call:end", { callId, reason: "connection_lost" }),
+  ]);
+  assert.deepEqual(endings(callId).map(({ payload }) => payload.reason), ["connection_lost", "connection_lost"]);
+  assert.deepEqual(endings(callId).map(({ socketId }) => socketId).sort(), ["lost-a-device", "lost-b-device"]);
+  assert.equal(records.get(callId).status, "completed");
 });

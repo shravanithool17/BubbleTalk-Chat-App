@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { after, afterEach, before, beforeEach, mock, test } from "node:test";
 import { fileURLToPath } from "node:url";
+import toast from "react-hot-toast";
 import { createServer } from "vite";
 
 // Runs the real call store and WebRTC wrapper. Only the browser and network edges are faked.
@@ -8,6 +9,7 @@ let vite;
 let useCallStore;
 let useAuthStore;
 let axiosInstance;
+let shownErrors;
 let socket;
 let peers;
 let callCount = 0;
@@ -125,6 +127,8 @@ before(async () => {
 after(() => vite?.close());
 
 beforeEach(() => {
+  shownErrors = [];
+  mock.method(toast, "error", (message) => shownErrors.push(message));
   peers = [];
   serveRelay();
   mock.timers.enable({ apis: ["setTimeout", "Date"] });
@@ -137,6 +141,7 @@ afterEach(() => {
   state().cleanup("ended");
   state().dismissCallSummary();
   state().unsubscribe();
+  mock.restoreAll();
   mock.timers.reset();
 });
 
@@ -259,11 +264,84 @@ test("a temporary ICE disconnect keeps the call and clears its warning on recove
   await connectOutgoing(callId);
   peers.at(-1).ice("disconnected");
   assert.equal(state().phase, "connected");
-  assert.equal(state().error, "Network connection interrupted");
+  assert.equal(state().reconnecting, true);
 
   peers.at(-1).ice("connected");
-  assert.equal(state().error, null);
+  assert.equal(state().reconnecting, false);
   assert.equal(socket.count("call:end"), 0);
+});
+
+test("a connected call that never recovers ends once, 45 seconds after the connection was lost", async () => {
+  const callId = await dial();
+  await connectOutgoing(callId);
+  mock.timers.tick(100_000);
+  assert.equal(state().phase, "connected", "the limit must not run while the call is healthy");
+
+  peers.at(-1).ice("disconnected");
+  mock.timers.tick(20_000);
+  peers.at(-1).fail();
+  mock.timers.tick(24_999);
+  assert.equal(state().phase, "connected");
+  mock.timers.tick(1);
+  assert.equal(state().phase, "idle", "later failures must not extend the limit");
+  assert.equal(state().lastCallSummary.status, "completed");
+  assert.deepEqual(socket.last("call:end").payload, { callId, reason: "connection_lost" });
+  assert.equal(shownErrors.filter((message) => /connection was lost/.test(message)).length, 1);
+
+  socket.receive("call:ended", { callId, reason: "connection_lost", status: "completed" });
+  mock.timers.tick(100_000);
+  assert.equal(socket.count("call:end"), 1);
+  assert.equal(shownErrors.length, 1);
+});
+
+test("recovering cancels the reconnect limit, and a later loss gets a full one", async () => {
+  const callId = await dial();
+  await connectOutgoing(callId);
+  peers.at(-1).ice("disconnected");
+  mock.timers.tick(30_000);
+  peers.at(-1).ice("connected");
+  mock.timers.tick(60_000);
+  assert.equal(state().phase, "connected");
+
+  peers.at(-1).ice("disconnected");
+  mock.timers.tick(44_999);
+  assert.equal(state().phase, "connected");
+  mock.timers.tick(1);
+  assert.equal(state().phase, "idle");
+});
+
+test("hanging up while reconnecting cancels the limit for the next call", async () => {
+  await connectOutgoing(await dial());
+  peers.at(-1).ice("disconnected");
+  mock.timers.tick(30_000);
+  state().endCall();
+  assert.equal(socket.last("call:end").payload.reason, undefined);
+  assert.equal(shownErrors.length, 0);
+
+  const nextCall = await dial();
+  await connectOutgoing(nextCall);
+  assert.equal(state().reconnecting, false);
+  mock.timers.tick(15_000);
+  assert.equal(state().callId, nextCall);
+  assert.equal(state().phase, "connected");
+
+  peers.at(-1).ice("disconnected");
+  mock.timers.tick(44_999);
+  assert.equal(state().phase, "connected", "the next call gets its own full limit");
+});
+
+test("the other person is told why when a connected call is lost", async () => {
+  for (const reason of ["connection_lost", "disconnected"]) {
+    shownErrors.length = 0;
+    const callId = await dial();
+    await connectOutgoing(callId);
+    peers.at(-1).ice("disconnected");
+    socket.receive("call:ended", { callId, reason, status: "completed", durationSeconds: 5 });
+    mock.timers.tick(45_000);
+    assert.equal(state().phase, "idle");
+    assert.equal(shownErrors.filter((message) => /connection was lost/.test(message)).length, 1, reason);
+    assert.equal(socket.count("call:end"), 0);
+  }
 });
 
 test("a call that cannot connect ends with a reason instead of a black screen", async () => {

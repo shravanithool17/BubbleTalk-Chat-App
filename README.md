@@ -1,6 +1,6 @@
 # BubbleTalk
 
-I built BubbleTalk for friends and couples who want to chat and video call in the same place. You find someone by name, send the first message, and start a video call from the same conversation. It runs in the browser on desktop and mobile.
+BubbleTalk is a real-time chat app I built with React, Node.js, Socket.IO and WebRTC. You can send messages, share photos, record voice notes, react with emojis and swipe to reply to specific messages. You can also start a video call directly from the chat and keep messaging while you talk.
 
 **[Open the live app](https://bubbletalk-chat-app.vercel.app)** · [Run it locally](#run-it-locally) · [How calls work](#how-calls-work)
 

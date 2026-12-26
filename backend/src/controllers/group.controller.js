@@ -1,7 +1,11 @@
+import mongoose from "mongoose";
 import Group from "../models/group.model.js";
 import Message from "../models/message.model.js";
 import cloudinary from "../lib/cloudinary.js";
 import { getReceiverSocketId, io } from "../lib/socket.js";
+
+// The only profile fields other users may see.
+const PUBLIC_PROFILE = "fullName profilePic";
 
 export const createGroup = async (req, res) => {
   try {
@@ -36,8 +40,8 @@ export const createGroup = async (req, res) => {
     await newGroup.save();
 
     const populatedGroup = await Group.findById(newGroup._id)
-      .populate("members", "-password")
-      .populate("admin", "-password");
+      .populate("members", PUBLIC_PROFILE)
+      .populate("admin", PUBLIC_PROFILE);
 
     // Broadcast new group creation to online member sockets
     uniqueMembers.forEach((memberId) => {
@@ -59,8 +63,8 @@ export const getUserGroups = async (req, res) => {
     const userId = req.user._id;
 
     const groups = await Group.find({ members: userId })
-      .populate("members", "-password")
-      .populate("admin", "-password")
+      .populate("members", PUBLIC_PROFILE)
+      .populate("admin", PUBLIC_PROFILE)
       .sort({ updatedAt: -1 });
 
     res.status(200).json(groups);
@@ -73,6 +77,19 @@ export const getUserGroups = async (req, res) => {
 export const getGroupMessages = async (req, res) => {
   try {
     const { groupId } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(groupId)) {
+      return res.status(400).json({ message: "Invalid group ID" });
+    }
+
+    const group = await Group.findById(groupId);
+    if (!group) {
+      return res.status(404).json({ message: "Group not found" });
+    }
+
+    if (!group.members.includes(req.user._id)) {
+      return res.status(403).json({ message: "You are not a member of this group" });
+    }
 
     const messages = await Message.find({ groupId })
       .populate("senderId", "fullName profilePic")

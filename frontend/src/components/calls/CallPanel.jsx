@@ -42,7 +42,6 @@ const CallPanel = () => {
     dismissCallSummary,
   } = useCallStore();
   const [now, setNow] = useState(Date.now());
-  const [expanded, setExpanded] = useState(false);
 
   const localRef = useRef(null);
   const remoteRef = useRef(null);
@@ -56,15 +55,25 @@ const CallPanel = () => {
 
   useEffect(() => {
     if (localRef.current) localRef.current.srcObject = localStream || null;
-  }, [localStream, minimized]);
+  }, [localStream]);
 
   useEffect(() => {
     if (remoteRef.current) remoteRef.current.srcObject = remoteStream || null;
-  }, [remoteStream, minimized]);
+  }, [remoteStream]);
 
   useEffect(() => {
-    if (phase === "idle" || minimized) setExpanded(false);
-  }, [phase, minimized]);
+    // Some mobile browsers pause video when its layout changes or the app returns to the foreground.
+    const resume = () => [localRef, remoteRef].forEach(({ current }) => {
+      if (current?.srcObject && current.paused) current.play().catch(() => {});
+    });
+    resume();
+    document.addEventListener("visibilitychange", resume);
+    window.addEventListener("resize", resume);
+    return () => {
+      document.removeEventListener("visibilitychange", resume);
+      window.removeEventListener("resize", resume);
+    };
+  }, [minimized]);
 
   useEffect(() => {
     // Closing the page is a hang-up; a dropped connection is not.
@@ -100,101 +109,140 @@ const CallPanel = () => {
   }
 
   const isRingingIncoming = phase === "ringing" && isIncoming;
+  const name = peerUser?.fullName || "Video call";
+  const photo = peerUser?.profilePic || "/avatar.png";
+  const status = isRingingIncoming ? "Incoming video call"
+    : phase === "ringing" ? "Calling..."
+      : phase === "connected" && connectedAt
+        ? formatDuration(Math.max(0, Math.floor((now - new Date(connectedAt).getTime()) / 1000)))
+        : phase === "requesting_media" ? "Starting camera..." : "Connecting...";
+  const showPhoto = phase !== "connected" || !remoteStream;
 
+  // One layout for both sizes: the video elements are never remounted, so minimizing cannot blank or double them.
   return (
-    <>
-    {minimized && (
-      <button
-        type="button"
-        onClick={() => setMinimized(false)}
-        className="fixed bottom-4 right-4 z-50 btn btn-primary shadow-xl"
-      >
-        <Maximize2 size={18} />
-        {phase === "ringing" ? "Incoming call" : "Call in progress"}
-      </button>
-    )}
-    {/* Hidden rather than unmounted while minimized, so the other person stays audible. */}
     <div
-      className={`fixed z-50 ${minimized ? "hidden" : "flex"} max-h-[calc(100dvh-2rem)] flex-col overflow-hidden rounded-2xl border border-base-300 bg-base-100 shadow-2xl ${
-        expanded
-          ? "inset-0 m-auto h-[min(94dvh,760px)] w-[min(94vw,1040px)] [@media(max-height:480px)]:max-h-[96dvh]"
-          : "bottom-4 right-4 w-[min(92vw,560px)]"
+      role="dialog"
+      aria-label={`${name}: ${isRingingIncoming ? "incoming video call" : "video call"}`}
+      className={`fixed z-50 overflow-hidden bg-neutral-950 text-white ${
+        minimized
+          ? "bottom-28 right-3 h-44 w-32 rounded-2xl border border-base-300 shadow-2xl sm:bottom-32 sm:h-40 sm:w-64"
+          : "inset-0 h-dvh"
       }`}
     >
-      <div className={`flex shrink-0 items-center justify-between gap-2 border-b border-base-300 px-4 py-2 ${expanded ? "[@media(max-height:480px)]:py-0.5" : ""}`}>
-        <div className="min-w-0">
-          <p className="font-semibold truncate">{peerUser?.fullName || "Video call"}</p>
-          <p className="text-xs text-base-content/60 capitalize">
-            {phase === "connected" && connectedAt
-              ? formatDuration(Math.max(0, Math.floor((now - new Date(connectedAt).getTime()) / 1000)))
-              : phase.replaceAll("_", " ")}
-          </p>
+      <video ref={remoteRef} autoPlay playsInline className="absolute inset-0 size-full object-contain" />
+
+      {showPhoto && (
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-neutral-900 px-6 text-center [@media(max-height:480px)]:pb-16">
+          <img
+            src={photo}
+            alt=""
+            className={`rounded-full object-cover ring-4 ring-white/10 ${
+              minimized ? "size-12" : "size-32 sm:size-40 [@media(max-height:480px)]:size-20"
+            } ${phase === "ringing" ? "animate-pulse" : ""}`}
+          />
+          {!minimized && (
+            <>
+              <p className="max-w-full truncate text-2xl font-semibold sm:text-3xl [@media(max-height:480px)]:text-xl">{name}</p>
+              <p className="text-white/70" role="status">{status}</p>
+            </>
+          )}
         </div>
-        <div className="flex shrink-0 items-center gap-1">
+      )}
+
+      <video
+        ref={localRef}
+        autoPlay
+        muted
+        playsInline
+        className={`absolute right-[max(0.75rem,env(safe-area-inset-right))] top-[calc(4rem+env(safe-area-inset-top))] h-auto max-h-[30%] w-auto max-w-[30%] rounded-xl border-2 border-white/40 bg-black object-contain shadow-lg sm:max-w-[22%] ${
+          localStream && !minimized ? "" : "hidden"
+        }`}
+      />
+
+      {minimized ? (
+        <>
           <button
             type="button"
-            className="btn btn-ghost btn-sm btn-circle"
-            onClick={() => setExpanded(value => !value)}
-            aria-label={expanded ? "Return to floating call" : "Expand video"}
-            title={expanded ? "Return to floating call" : "Expand video"}
+            className="absolute inset-0 flex items-end p-2 text-left"
+            onClick={() => setMinimized(false)}
+            aria-label="Return to call"
+            title="Return to call"
           >
-            {expanded ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
+            <span className="flex items-center gap-1 rounded-full bg-black/60 px-2 py-0.5 text-xs">
+              <Maximize2 size={12} /> {status}
+            </span>
           </button>
-          <button type="button" className="btn btn-ghost btn-sm btn-circle" onClick={() => setMinimized(true)} aria-label="Minimize call" title="Minimize call">
-            <span aria-hidden="true" className="h-0.5 w-4 rounded bg-current" />
+          <button
+            type="button"
+            className="btn btn-error btn-circle btn-sm absolute right-2 top-2"
+            onClick={phase === "ringing" ? cancelCall : () => endCall("ended")}
+            aria-label="End call"
+            title="End call"
+          >
+            <PhoneOff size={16} />
           </button>
-        </div>
-      </div>
-
-      <div className={`relative min-h-0 overflow-hidden bg-black ${expanded ? "flex-1" : "aspect-[4/3] sm:aspect-video"}`}>
-        <video ref={remoteRef} autoPlay playsInline className="size-full object-contain" />
-        <video ref={localRef} autoPlay muted playsInline className="absolute bottom-2 right-2 max-h-[40%] w-1/4 max-w-40 aspect-video rounded-lg object-cover border-2 border-base-100 bg-black" />
-        {phase === "ringing" && (
-          <div className="absolute inset-0 flex items-center justify-center bg-black/50">
-            <div className="text-center text-white">
-              <div className="size-16 rounded-full bg-primary mx-auto mb-2 overflow-hidden">
-                <img src={peerUser?.profilePic || "/avatar.png"} alt="" className="size-full object-cover" />
-              </div>
-              <p>{isRingingIncoming ? "Incoming video call" : "Calling..."}</p>
+        </>
+      ) : (
+        <>
+          <div className="absolute inset-x-0 top-0 flex items-start justify-between gap-3 bg-gradient-to-b from-black/70 to-transparent pb-6 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] pt-[max(0.75rem,env(safe-area-inset-top))]">
+            <div className="min-w-0">
+              {!showPhoto && (
+                <>
+                  <p className="truncate font-semibold">{name}</p>
+                  <p className="text-xs text-white/70">{status}</p>
+                </>
+              )}
+              {error && <p role="alert" className="mt-1 text-sm text-red-300">{error}</p>}
             </div>
+            {!isRingingIncoming && (
+              <button
+                type="button"
+                className="btn btn-circle btn-sm shrink-0 border-none bg-white/20 text-white hover:bg-white/30"
+                onClick={() => setMinimized(true)}
+                aria-label="Minimize call"
+                title="Minimize call"
+              >
+                <Minimize2 size={18} />
+              </button>
+            )}
           </div>
-        )}
-      </div>
 
-      {error && <p className="px-4 pt-3 text-sm text-error">{error}</p>}
-
-      <div className={`flex shrink-0 items-center justify-center gap-3 p-3 ${expanded ? "[@media(max-height:480px)]:py-1" : ""}`}>
-        {phase === "ringing" && isIncoming ? (
-          <>
-            <button type="button" onClick={rejectCall} className="btn btn-error btn-circle" title="Decline">
-              <PhoneOff size={20} />
-            </button>
-            <button type="button" onClick={acceptCall} className="btn btn-success btn-circle" title="Accept">
-              <Video size={20} />
-            </button>
-          </>
-        ) : (
-          <>
-            <button type="button" onClick={toggleMute} className="btn btn-circle" title={muted ? "Unmute" : "Mute"}>
-              {muted ? <MicOff size={20} /> : <Mic size={20} />}
-            </button>
-            <button type="button" onClick={toggleCamera} className="btn btn-circle" title={cameraEnabled ? "Turn camera off" : "Turn camera on"}>
-              {cameraEnabled ? <Video size={20} /> : <VideoOff size={20} />}
-            </button>
-            <button
-              type="button"
-              onClick={phase === "ringing" ? cancelCall : () => endCall("ended")}
-              className="btn btn-error btn-circle"
-              title="End call"
-            >
-              <PhoneOff size={20} />
-            </button>
-          </>
-        )}
-      </div>
+          <div className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-5 bg-gradient-to-t from-black/70 to-transparent px-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))] pt-8 [@media(max-height:480px)]:pb-[calc(0.75rem+env(safe-area-inset-bottom))] [@media(max-height:480px)]:pt-2">
+            {isRingingIncoming ? (
+              <div className="flex gap-16">
+                <button type="button" onClick={rejectCall} className="flex flex-col items-center gap-2 text-sm" title="Decline">
+                  <span className="btn btn-error btn-circle size-16 [@media(max-height:480px)]:size-12"><PhoneOff size={26} /></span>
+                  Decline
+                </button>
+                <button type="button" onClick={acceptCall} className="flex flex-col items-center gap-2 text-sm" title="Accept">
+                  <span className="btn btn-success btn-circle size-16 [@media(max-height:480px)]:size-12"><Video size={26} /></span>
+                  Accept
+                </button>
+              </div>
+            ) : (
+              <>
+                <button type="button" onClick={toggleMute} className="btn btn-circle size-14" title={muted ? "Unmute" : "Mute"} aria-label={muted ? "Unmute" : "Mute"}>
+                  {muted ? <MicOff size={22} /> : <Mic size={22} />}
+                </button>
+                <button type="button" onClick={toggleCamera} className="btn btn-circle size-14" title={cameraEnabled ? "Turn camera off" : "Turn camera on"} aria-label={cameraEnabled ? "Turn camera off" : "Turn camera on"}>
+                  {cameraEnabled ? <Video size={22} /> : <VideoOff size={22} />}
+                </button>
+                <button
+                  type="button"
+                  onClick={phase === "ringing" ? cancelCall : () => endCall("ended")}
+                  className="btn btn-error btn-circle size-14"
+                  title="End call"
+                  aria-label="End call"
+                >
+                  <PhoneOff size={22} />
+                </button>
+              </>
+            )}
+          </div>
+        </>
+      )}
     </div>
-    </>
   );
-}
+};
 
 export default CallPanel;

@@ -2,6 +2,7 @@ import React from "react";
 import { create } from "zustand";
 import toast from "react-hot-toast";
 import { axiosInstance } from "../lib/axios";
+import { showNotification } from "../lib/notifications";
 import { useAuthStore } from "./useAuthStore";
 
 let audioCtxInstance = null;
@@ -26,16 +27,6 @@ const playNotificationSound = () => {
     osc.stop(audioCtxInstance.currentTime + 0.22);
   } catch (e) {
     // Audio Context playback fallback
-  }
-};
-
-const triggerDesktopNotification = (title, body, icon) => {
-  if ("Notification" in window) {
-    if (Notification.permission === "granted") {
-      new Notification(title, { body, icon });
-    } else if (Notification.permission === "default") {
-      Notification.requestPermission();
-    }
   }
 };
 
@@ -242,10 +233,6 @@ export const useChatStore = create((set, get) => ({
     const socket = useAuthStore.getState().socket;
     if (!socket) return;
 
-    if ("Notification" in window && Notification.permission === "default") {
-      Notification.requestPermission();
-    }
-
     socket.off("newMessage");
     socket.off("newGroupMessage");
     socket.off("groupCreated");
@@ -313,7 +300,7 @@ export const useChatStore = create((set, get) => ({
         const senderName = newGroupMsg.senderId?.fullName || "Member";
         const messagePreview = newGroupMsg.text || (newGroupMsg.image ? "📷 Image" : (newGroupMsg.audio ? "🎤 Voice note" : "New message"));
 
-        triggerDesktopNotification(`👨‍👩‍👧‍👦 ${groupName}: ${senderName}`, messagePreview, currentGroup?.groupPic || "/avatar.png");
+        showNotification(`👨‍👩‍👧‍👦 ${groupName}: ${senderName}`, { body: messagePreview, icon: currentGroup?.groupPic || "/avatar.png" });
 
         toast.custom(
           (t) =>
@@ -383,7 +370,7 @@ export const useChatStore = create((set, get) => ({
       } else {
         const currentUnread = get().unreadCounts[senderId] || 0;
 
-        triggerDesktopNotification(`${senderName} messaged you`, messagePreview, senderUser?.profilePic || "/avatar.png");
+        showNotification(`${senderName} messaged you`, { body: messagePreview, icon: senderUser?.profilePic || "/avatar.png" });
 
         toast.custom(
           (t) =>

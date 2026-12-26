@@ -29,6 +29,7 @@ const CallPanel = () => {
     cameraEnabled,
     minimized,
     error,
+    ringtoneBlocked,
     isIncoming,
     connectedAt,
     lastCallSummary,
@@ -76,8 +77,11 @@ const CallPanel = () => {
   }, [minimized]);
 
   useEffect(() => {
-    // Closing the page is a hang-up; a dropped connection is not.
-    const hangUp = () => { if (useCallStore.getState().callId) useCallStore.getState().endCall(); };
+    // Closing the page is a hang-up; a dropped connection is not. An unanswered call may still ring in another tab.
+    const hangUp = () => {
+      const call = useCallStore.getState();
+      if (call.callId && !(call.phase === "ringing" && call.isIncoming)) call.endCall();
+    };
     window.addEventListener("pagehide", hangUp);
     return () => window.removeEventListener("pagehide", hangUp);
   }, []);
@@ -144,6 +148,9 @@ const CallPanel = () => {
             <>
               <p className="max-w-full truncate text-2xl font-semibold sm:text-3xl [@media(max-height:480px)]:text-xl">{name}</p>
               <p className="text-white/70" role="status">{status}</p>
+              {isRingingIncoming && ringtoneBlocked && (
+                <p className="text-sm text-white/70">Your browser muted the ringtone. Tap anywhere to hear it.</p>
+              )}
             </>
           )}
         </div>

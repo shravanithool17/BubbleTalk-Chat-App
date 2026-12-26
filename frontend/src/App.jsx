@@ -17,6 +17,7 @@ import { useEffect } from "react";
 import { Toaster } from "react-hot-toast";
 import CallPanel from "./components/calls/CallPanel";
 import { useCallStore } from "./store/useCallStore";
+import { startCallAlerts } from "./lib/callAlerts";
 
 const App = () => {
   const { authUser, checkAuth, isCheckingAuth } = useAuthStore();
@@ -28,6 +29,7 @@ const App = () => {
   useEffect(() => {
     if (authUser) subscribeToCalls();
   }, [authUser, subscribeToCalls]);
+  useEffect(() => startCallAlerts(), []);
 
   if (isCheckingAuth && !authUser) {
     return (

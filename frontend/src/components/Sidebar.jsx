@@ -5,6 +5,7 @@ import { useChatStore } from "../store/useChatStore";
 import { useAuthStore } from "../store/useAuthStore";
 import SidebarSkeleton from "./skeletons/SidebarSkeleton";
 import CreateGroupModal from "./CreateGroupModal";
+import CallNotificationPrompt from "./calls/CallNotificationPrompt";
 
 const Sidebar = () => {
   const {
@@ -129,6 +130,10 @@ const Sidebar = () => {
               ({Math.max(onlineUsers.length - 1, 0)} online)
             </span>
           </div>
+        </div>
+
+        <div className="px-3 pt-2 empty:hidden">
+          <CallNotificationPrompt compact />
         </div>
 
         {/* Chats & Groups List Container */}

@@ -91,6 +91,7 @@ export const useCallStore = create((set, get) => ({
   cameraEnabled: true,
   minimized: false,
   error: null,
+  ringtoneBlocked: false,
   isIncoming: false,
   connectedAt: null,
   lastCallSummary: null,
@@ -195,11 +196,16 @@ export const useCallStore = create((set, get) => ({
         set({ lastCallSummary: createCallSummary(current, "ended") });
       });
     };
+    // Without a connection we cannot know the caller is still there. The server rings again on reconnect if so.
+    const dropped = () => {
+      if (get().phase === "ringing" && get().isIncoming) get().cleanup("ended");
+    };
     const resumed = ({ callId }) => {
       if (get().callId === callId) void restartIce(socket, get);
     };
 
     socket.on("connect", reconnected);
+    socket.on("disconnect", dropped);
     socket.on("call:resumed", resumed);
     socket.on("call:incoming", incoming);
     socket.on("call:accepted", accepted);
@@ -209,7 +215,7 @@ export const useCallStore = create((set, get) => ({
     socket.on("call:connected", connected);
     socket.on("call:ended", ended);
 
-    subscribedSocket._callHandlers = { incoming, accepted, offer, answer, candidate, connected, ended, reconnected, resumed };
+    subscribedSocket._callHandlers = { incoming, accepted, offer, answer, candidate, connected, ended, reconnected, dropped, resumed };
   },
 
   unsubscribe: () => {
@@ -217,6 +223,7 @@ export const useCallStore = create((set, get) => ({
     if (!socket) return;
     const handlers = socket._callHandlers || {};
     socket.off("connect", handlers.reconnected);
+    socket.off("disconnect", handlers.dropped);
     socket.off("call:resumed", handlers.resumed);
     socket.off("call:incoming", handlers.incoming);
     socket.off("call:accepted", handlers.accepted);

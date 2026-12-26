@@ -103,6 +103,12 @@ export function registerCallSignaling(
   const userId = socket.data.userId;
   const user = socket.data.user;
 
+  // A device that connects or reconnects while a call is still ringing should ring too.
+  const pending = activeCalls.get(userActiveCalls.get(userId));
+  if (pending?.ringTimer && pending.phase === "ringing" && pending.recipientId === userId) {
+    io.to(socket.id).emit("call:incoming", { callId: pending.callId, caller: pending.caller });
+  }
+
   socket.on("call:initiate", async ({ recipientId, requestId } = {}, callback) => {
     if (typeof recipientId !== "string" || typeof requestId !== "string") {
       return ack(callback, { error: "INVALID_REQUEST" });
@@ -127,6 +133,7 @@ export function registerCallSignaling(
     const callId = `call_${requestId}_${Date.now()}`;
     const call = {
       callId,
+      caller: profile(user),
       callerId: userId,
       callerSocketId: socket.id,
       recipientId: targetId,
@@ -176,7 +183,7 @@ export function registerCallSignaling(
     targetSockets.forEach((socketId) => {
       io.to(socketId).emit("call:incoming", {
         callId,
-        caller: profile(user),
+        caller: call.caller,
       });
     });
 

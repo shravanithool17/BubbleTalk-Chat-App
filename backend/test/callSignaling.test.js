@@ -270,3 +270,32 @@ test("an immediate redial rings only after the previous call's ending is deliver
     ["call:ended", "call:incoming"],
   );
 });
+
+test("a device that connects while a call is ringing rings too, but not after it ends", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const delivered = [];
+  const io = { to: (socketId) => ({ emit: (event, payload) => delivered.push({ socketId, event, payload }) }) };
+  const CallRecord = { create: async (record) => record, findOneAndUpdate: async () => null };
+  const online = { "late-caller": ["late-caller-device"], "late-recipient": ["first-device"] };
+  const connect = (id, userId) => {
+    const socket = createSocket(id, userId);
+    registerCallSignaling(io, socket, (user) => online[user] || [], CallRecord);
+    return socket;
+  };
+  const rang = (id) => delivered.filter(({ socketId, event }) => socketId === id && event === "call:incoming");
+
+  const caller = connect("late-caller-device", "late-caller");
+  connect("first-device", "late-recipient");
+  let callId;
+  await caller.trigger("call:initiate", { recipientId: "late-recipient", requestId: "late" }, (result) => { callId = result.callId; });
+
+  connect("second-device", "late-recipient");
+  assert.deepEqual(rang("second-device").map(({ payload }) => [payload.callId, payload.caller.fullName]), [[callId, "late-caller"]]);
+  connect("caller-second-device", "late-caller");
+  assert.equal(rang("caller-second-device").length, 0);
+
+  t.mock.timers.tick(30_000);
+  await settle();
+  connect("third-device", "late-recipient");
+  assert.equal(rang("third-device").length, 0);
+});
